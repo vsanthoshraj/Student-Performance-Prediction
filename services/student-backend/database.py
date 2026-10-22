@@ -23,14 +23,15 @@ except ImportError:
 
 class StudentDatabase:
     def __init__(self, db_engine: Optional[str] = None):
-        self.engine = db_engine or os.environ.get('STUDENT_DB_ENGINE', getattr(Config, 'STUDENT_DB_ENGINE', 'mysql'))
+        self.configured_engine = db_engine or os.environ.get('STUDENT_DB_ENGINE', getattr(Config, 'STUDENT_DB_ENGINE', 'mysql'))
+        self.engine = self.configured_engine
         self.sqlite_path = os.environ.get('STUDENT_SQLITE_PATH', ':memory:')
         self._sqlite_conn = None
 
     def get_connection(self):
-        if self.engine == 'mysql' and HAS_PYMYSQL:
+        if (self.configured_engine == 'mysql' or self.engine == 'mysql') and HAS_PYMYSQL:
             try:
-                return pymysql.connect(
+                conn = pymysql.connect(
                     host=Config.MYSQL_HOST,
                     port=int(Config.MYSQL_PORT),
                     user=Config.MYSQL_USER,
@@ -40,9 +41,10 @@ class StudentDatabase:
                     autocommit=True,
                     connect_timeout=3
                 )
+                self.engine = 'mysql'
+                return conn
             except Exception as e:
                 logger.warning(f"Could not connect to MySQL student_db ({e}). Falling back to SQLite.")
-                self.engine = 'sqlite'
 
         # SQLite Connection
         if self.sqlite_path == ':memory:':
@@ -130,7 +132,12 @@ class StudentDatabase:
                 ('951323243002', 'Bhavya Nair', '22-08-2005', 'bhavya.nair@jacsi.edu.in', 'Artificial Intelligence & Data Science', 'III Year', '2023-2027', '+91 98765 43002', 86.0, 79.5, 85.0, 8.10, 'Good'),
                 ('951323243003', 'Chandran R', '10-12-2004', 'chandran.r@jacsi.edu.in', 'Artificial Intelligence & Data Science', 'III Year', '2023-2027', '+91 98765 43003', 71.0, 58.0, 65.0, 6.40, 'Warning'),
                 ('951323243004', 'Divya Prakash', '05-03-2005', 'divya.p@jacsi.edu.in', 'Artificial Intelligence & Data Science', 'III Year', '2023-2027', '+91 98765 43004', 96.0, 94.0, 95.0, 9.45, 'Good'),
-                ('951323243005', 'Eshwar V', '18-11-2004', 'eshwar.v@jacsi.edu.in', 'Artificial Intelligence & Data Science', 'III Year', '2023-2027', '+91 98765 43005', 54.0, 42.0, 48.0, 5.10, 'At Risk')
+                ('951323243005', 'Eshwar V', '18-11-2004', 'eshwar.v@jacsi.edu.in', 'Artificial Intelligence & Data Science', 'III Year', '2023-2027', '+91 98765 43005', 54.0, 42.0, 48.0, 5.10, 'At Risk'),
+                ('21ad001', 'Aarav Sharma', '15-05-2005', '21ad001@jacsi.edu.in', 'Artificial Intelligence & Data Science', 'III Year', '2023-2027', '+91 98765 43001', 92.5, 88.0, 90.0, 8.85, 'Good'),
+                ('21ad002', 'Bhavya Nair', '22-08-2005', '21ad002@jacsi.edu.in', 'Artificial Intelligence & Data Science', 'III Year', '2023-2027', '+91 98765 43002', 86.0, 79.5, 85.0, 8.10, 'Good'),
+                ('21ad003', 'Chandran R', '10-12-2004', '21ad003@jacsi.edu.in', 'Artificial Intelligence & Data Science', 'III Year', '2023-2027', '+91 98765 43003', 71.0, 58.0, 65.0, 6.40, 'Warning'),
+                ('21ad004', 'Divya Prakash', '05-03-2005', '21ad004@jacsi.edu.in', 'Artificial Intelligence & Data Science', 'III Year', '2023-2027', '+91 98765 43004', 96.0, 94.0, 95.0, 9.45, 'Good'),
+                ('21ad005', 'Eshwar V', '18-11-2004', '21ad005@jacsi.edu.in', 'Artificial Intelligence & Data Science', 'III Year', '2023-2027', '+91 98765 43005', 54.0, 42.0, 48.0, 5.10, 'At Risk')
             ]
             cur.executemany("""
                 INSERT OR IGNORE INTO students (student_id, name, dob, email, department, year, batch, phone, attendance, marks, assignment, cgpa, status)
@@ -162,15 +169,29 @@ class StudentDatabase:
         except Exception as e:
             logger.debug(f"Ensure dob column note: {e}")
 
-    def init_db(self, retries=5, delay=2):
+    def init_db(self, retries=15, delay=2):
         self._ensure_dob_column()
         for i in range(retries):
             try:
-                conn = self.get_connection()
-                if self.engine == 'mysql':
+                if (self.configured_engine == 'mysql' or self.engine == 'mysql') and HAS_PYMYSQL:
+                    conn = pymysql.connect(
+                        host=Config.MYSQL_HOST,
+                        port=int(Config.MYSQL_PORT),
+                        user=Config.MYSQL_USER,
+                        password=Config.MYSQL_PASSWORD,
+                        database=Config.MYSQL_DATABASE,
+                        cursorclass=pymysql.cursors.DictCursor,
+                        autocommit=True,
+                        connect_timeout=3
+                    )
                     conn.close()
-                logger.info("[Student DB] Initialized connection successfully.")
-                return True
+                    self.engine = 'mysql'
+                    logger.info("[Student DB] Initialized MySQL connection successfully.")
+                    return True
+                else:
+                    conn = self.get_connection()
+                    logger.info("[Student DB] Initialized connection successfully.")
+                    return True
             except Exception as e:
                 logger.warning(f"[Student DB] Attempt {i+1}/{retries} failed: {e}")
                 time.sleep(delay)

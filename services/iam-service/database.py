@@ -24,14 +24,15 @@ except ImportError:
 
 class IAMDatabase:
     def __init__(self, db_engine: Optional[str] = None):
-        self.engine = db_engine or os.environ.get('IAM_DB_ENGINE', getattr(Config, 'IAM_DB_ENGINE', 'mysql'))
+        self.configured_engine = db_engine or os.environ.get('IAM_DB_ENGINE', getattr(Config, 'IAM_DB_ENGINE', 'mysql'))
+        self.engine = self.configured_engine
         self.sqlite_path = os.environ.get('IAM_SQLITE_PATH', ':memory:')
         self._sqlite_conn = None
 
     def get_connection(self):
-        if self.engine == 'mysql' and HAS_PYMYSQL:
+        if (self.configured_engine == 'mysql' or self.engine == 'mysql') and HAS_PYMYSQL:
             try:
-                return pymysql.connect(
+                conn = pymysql.connect(
                     host=Config.MYSQL_HOST,
                     port=int(Config.MYSQL_PORT),
                     user=Config.MYSQL_USER,
@@ -41,9 +42,10 @@ class IAMDatabase:
                     autocommit=True,
                     connect_timeout=3
                 )
+                self.engine = 'mysql'
+                return conn
             except Exception as e:
                 logger.warning(f"Could not connect to MySQL iam_db ({e}). Falling back to SQLite.")
-                self.engine = 'sqlite'
 
         if self.sqlite_path == ':memory:':
             if self._sqlite_conn is None:
@@ -93,6 +95,7 @@ class IAMDatabase:
         if cur.fetchone()[0] == 0:
             default_users = [
                 ('admin', generate_password_hash('admin123'), 'staff', None, 'System Administrator', 'admin@college.edu'),
+                ('staff', generate_password_hash('staff123'), 'staff', None, 'Faculty Mentor', 'staff@college.edu'),
                 ('staff@college.edu', generate_password_hash('staff123'), 'staff', None, 'G. Alisha Evangeline, AP/ADS', 'alisha@college.edu'),
                 ('faculty', generate_password_hash('faculty123'), 'staff', None, 'Faculty In-Charge', 'faculty@college.edu')
             ]
@@ -112,6 +115,11 @@ class IAMDatabase:
         cur.execute("SELECT COUNT(*) FROM users WHERE role = 'student'")
         if cur.fetchone()[0] == 0:
             default_students = [
+                ('21ad001', generate_password_hash('15052005'), 'student', '21ad001', 'Aarav Sharma', 'aarav.sharma@jacsi.edu.in'),
+                ('21ad002', generate_password_hash('22082005'), 'student', '21ad002', 'Bhavya Nair', 'bhavya.nair@jacsi.edu.in'),
+                ('21ad003', generate_password_hash('10122004'), 'student', '21ad003', 'Chandran R', 'chandran.r@jacsi.edu.in'),
+                ('21ad004', generate_password_hash('05032005'), 'student', '21ad004', 'Divya Prakash', 'divya.p@jacsi.edu.in'),
+                ('21ad005', generate_password_hash('18112004'), 'student', '21ad005', 'Eshwar V', 'eshwar.v@jacsi.edu.in'),
                 ('951323243001', generate_password_hash('15052005'), 'student', '951323243001', 'Aarav Sharma', 'aarav.sharma@jacsi.edu.in'),
                 ('951323243002', generate_password_hash('22082005'), 'student', '951323243002', 'Bhavya Nair', 'bhavya.nair@jacsi.edu.in'),
                 ('951323243003', generate_password_hash('10122004'), 'student', '951323243003', 'Chandran R', 'chandran.r@jacsi.edu.in'),
@@ -122,14 +130,28 @@ class IAMDatabase:
 
         conn.commit()
 
-    def init_db(self, retries=5, delay=2):
+    def init_db(self, retries=15, delay=2):
         for i in range(retries):
             try:
-                conn = self.get_connection()
-                if self.engine == 'mysql':
+                if (self.configured_engine == 'mysql' or self.engine == 'mysql') and HAS_PYMYSQL:
+                    conn = pymysql.connect(
+                        host=Config.MYSQL_HOST,
+                        port=int(Config.MYSQL_PORT),
+                        user=Config.MYSQL_USER,
+                        password=Config.MYSQL_PASSWORD,
+                        database=Config.MYSQL_DATABASE,
+                        cursorclass=pymysql.cursors.DictCursor,
+                        autocommit=True,
+                        connect_timeout=3
+                    )
                     conn.close()
-                logger.info("[IAM DB] Connection established.")
-                return True
+                    self.engine = 'mysql'
+                    logger.info("[IAM DB] MySQL connection established.")
+                    return True
+                else:
+                    conn = self.get_connection()
+                    logger.info("[IAM DB] Connection established.")
+                    return True
             except Exception as e:
                 logger.warning(f"[IAM DB] Attempt {i+1}/{retries} failed: {e}")
                 time.sleep(delay)

@@ -22,14 +22,15 @@ except ImportError:
 
 class StaffDatabase:
     def __init__(self, db_engine: Optional[str] = None):
-        self.engine = db_engine or os.environ.get('STAFF_DB_ENGINE', getattr(Config, 'STAFF_DB_ENGINE', 'mysql'))
+        self.configured_engine = db_engine or os.environ.get('STAFF_DB_ENGINE', getattr(Config, 'STAFF_DB_ENGINE', 'mysql'))
+        self.engine = self.configured_engine
         self.sqlite_path = os.environ.get('STAFF_SQLITE_PATH', ':memory:')
         self._sqlite_conn = None
 
     def get_connection(self):
-        if self.engine == 'mysql' and HAS_PYMYSQL:
+        if (self.configured_engine == 'mysql' or self.engine == 'mysql') and HAS_PYMYSQL:
             try:
-                return pymysql.connect(
+                conn = pymysql.connect(
                     host=Config.MYSQL_HOST,
                     port=int(Config.MYSQL_PORT),
                     user=Config.MYSQL_USER,
@@ -39,9 +40,10 @@ class StaffDatabase:
                     autocommit=True,
                     connect_timeout=3
                 )
+                self.engine = 'mysql'
+                return conn
             except Exception as e:
                 logger.warning(f"Could not connect to MySQL staff_db ({e}). Falling back to SQLite.")
-                self.engine = 'sqlite'
 
         # SQLite Connection
         if self.sqlite_path == ':memory:':
@@ -166,14 +168,28 @@ class StaffDatabase:
 
         conn.commit()
 
-    def init_db(self, retries=5, delay=2):
+    def init_db(self, retries=15, delay=2):
         for i in range(retries):
             try:
-                conn = self.get_connection()
-                if self.engine == 'mysql':
+                if (self.configured_engine == 'mysql' or self.engine == 'mysql') and HAS_PYMYSQL:
+                    conn = pymysql.connect(
+                        host=Config.MYSQL_HOST,
+                        port=int(Config.MYSQL_PORT),
+                        user=Config.MYSQL_USER,
+                        password=Config.MYSQL_PASSWORD,
+                        database=Config.MYSQL_DATABASE,
+                        cursorclass=pymysql.cursors.DictCursor,
+                        autocommit=True,
+                        connect_timeout=3
+                    )
                     conn.close()
-                logger.info("[Staff DB] Initialized connection successfully.")
-                return True
+                    self.engine = 'mysql'
+                    logger.info("[Staff DB] Initialized MySQL connection successfully.")
+                    return True
+                else:
+                    conn = self.get_connection()
+                    logger.info("[Staff DB] Initialized connection successfully.")
+                    return True
             except Exception as e:
                 logger.warning(f"[Staff DB] Attempt {i+1}/{retries} failed: {e}")
                 time.sleep(delay)

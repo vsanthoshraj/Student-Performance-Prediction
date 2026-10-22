@@ -91,3 +91,19 @@ CREATE TABLE IF NOT EXISTS `student_attendance_records` (
     UNIQUE KEY `unique_student_month` (`student_id`, `month_year`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+-- Seed Default Students (Dual Key: Roll No & University Reg No)
+INSERT INTO `students` (`student_id`, `name`, `dob`, `email`, `department`, `year`, `batch`, `phone`, `attendance`, `marks`, `assignment`, `cgpa`, `status`)
+VALUES
+('21ad001', 'Aarav Sharma', '15-05-2005', 'aarav.sharma@jacsi.edu.in', 'Artificial Intelligence & Data Science', 'III Year', '2023-2027', '+91 98765 43001', 92.5, 88.0, 90.0, 8.85, 'Good'),
+('21ad002', 'Bhavya Nair', '22-08-2005', 'bhavya.nair@jacsi.edu.in', 'Artificial Intelligence & Data Science', 'III Year', '2023-2027', '+91 98765 43002', 86.0, 79.5, 85.0, 8.10, 'Good'),
+('21ad003', 'Chandran R', '10-12-2004', 'chandran.r@jacsi.edu.in', 'Artificial Intelligence & Data Science', 'III Year', '2023-2027', '+91 98765 43003', 71.0, 58.0, 65.0, 6.40, 'Warning'),
+('21ad004', 'Divya Prakash', '05-03-2005', 'divya.p@jacsi.edu.in', 'Artificial Intelligence & Data Science', 'III Year', '2023-2027', '+91 98765 43004', 96.0, 94.0, 95.0, 9.45, 'Good'),
+('21ad005', 'Eshwar V', '18-11-2004', 'eshwar.v@jacsi.edu.in', 'Artificial Intelligence & Data Science', 'III Year', '2023-2027', '+91 98765 43005', 54.0, 42.0, 48.0, 5.10, 'At Risk'),
+('951323243001', 'Aarav Sharma', '15-05-2005', 'aarav.sharma@jacsi.edu.in', 'Artificial Intelligence & Data Science', 'III Year', '2023-2027', '+91 98765 43001', 92.5, 88.0, 90.0, 8.85, 'Good'),
+('951323243002', 'Bhavya Nair', '22-08-2005', 'bhavya.nair@jacsi.edu.in', 'Artificial Intelligence & Data Science', 'III Year', '2023-2027', '+91 98765 43002', 86.0, 79.5, 85.0, 8.10, 'Good'),
+('951323243003', 'Chandran R', '10-12-2004', 'chandran.r@jacsi.edu.in', 'Artificial Intelligence & Data Science', 'III Year', '2023-2027', '+91 98765 43003', 71.0, 58.0, 65.0, 6.40, 'Warning'),
+('951323243004', 'Divya Prakash', '05-03-2005', 'divya.p@jacsi.edu.in', 'Artificial Intelligence & Data Science', 'III Year', '2023-2027', '+91 98765 43004', 96.0, 94.0, 95.0, 9.45, 'Good'),
+('951323243005', 'Eshwar V', '18-11-2004', 'eshwar.v@jacsi.edu.in', 'Artificial Intelligence & Data Science', 'III Year', '2023-2027', '+91 98765 43005', 54.0, 42.0, 48.0, 5.10, 'At Risk')
+ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `cgpa` = VALUES(`cgpa`), `dob` = VALUES(`dob`);
+
+

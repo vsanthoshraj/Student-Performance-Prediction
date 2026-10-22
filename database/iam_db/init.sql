@@ -41,8 +41,19 @@ CREATE TABLE IF NOT EXISTS `active_tokens` (
 INSERT INTO `users` (`username`, `password`, `role`, `student_id`, `name`, `email`) 
 VALUES 
 ('admin', 'admin123', 'staff', NULL, 'System Administrator', 'admin@college.edu'),
+('staff', 'staff123', 'staff', NULL, 'Faculty Mentor', 'staff@college.edu'),
 ('staff@college.edu', 'staff123', 'staff', NULL, 'G. Alisha Evangeline, AP/ADS', 'alisha@college.edu'),
-('faculty', 'faculty123', 'staff', NULL, 'Faculty In-Charge', 'faculty@college.edu')
+('faculty', 'faculty123', 'staff', NULL, 'Faculty In-Charge', 'faculty@college.edu'),
+('21ad001', '15-05-2005', 'student', '21ad001', 'Aarav Sharma', 'aarav.sharma@jacsi.edu.in'),
+('21ad002', '22-08-2005', 'student', '21ad002', 'Bhavya Nair', 'bhavya.nair@jacsi.edu.in'),
+('21ad003', '10-12-2004', 'student', '21ad003', 'Chandran R', 'chandran.r@jacsi.edu.in'),
+('21ad004', '05-03-2005', 'student', '21ad004', 'Divya Prakash', 'divya.p@jacsi.edu.in'),
+('21ad005', '18-11-2004', 'student', '21ad005', 'Eshwar V', 'eshwar.v@jacsi.edu.in'),
+('951323243001', '15-05-2005', 'student', '951323243001', 'Aarav Sharma', 'aarav.sharma@jacsi.edu.in'),
+('951323243002', '22-08-2005', 'student', '951323243002', 'Bhavya Nair', 'bhavya.nair@jacsi.edu.in'),
+('951323243003', '10-12-2004', 'student', '951323243003', 'Chandran R', 'chandran.r@jacsi.edu.in'),
+('951323243004', '05-03-2005', 'student', '951323243004', 'Divya Prakash', 'divya.p@jacsi.edu.in'),
+('951323243005', '18-11-2004', 'student', '951323243005', 'Eshwar V', 'eshwar.v@jacsi.edu.in')
 ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `password` = VALUES(`password`);
 
 INSERT INTO `service_accounts` (`service_name`, `api_key`, `secret_key`, `description`)
