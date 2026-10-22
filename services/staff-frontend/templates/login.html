@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Staff Portal Sign In — EduSense</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body style="display:flex; align-items:center; justify-content:center; min-height:100vh; background: #0B0F17; color: white; font-family: -apple-system, BlinkMacSystemFont, 'Plus Jakarta Sans', sans-serif;">
+
+  <div style="width:100%; max-width:440px; padding:24px;">
+    
+    <!-- Portal Switcher Tabs -->
+    <div style="display:flex; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.12); padding:5px; border-radius:16px; margin-bottom:20px; backdrop-filter:blur(10px);">
+      <a href="/login" style="flex:1; text-align:center; padding:10px 14px; border-radius:12px; background:#007AFF; color:white; font-size:13px; font-weight:700; text-decoration:none; display:flex; align-items:center; justify-content:center; gap:8px; box-shadow:0 4px 14px rgba(0,122,255,0.4);">
+        <i data-lucide="shield" style="width:16px; height:16px;"></i> Staff Portal
+      </a>
+      <a href="/student/login" style="flex:1; text-align:center; padding:10px 14px; border-radius:12px; color:#94A3B8; font-size:13px; font-weight:600; text-decoration:none; display:flex; align-items:center; justify-content:center; gap:8px; transition:all 0.2s;">
+        <i data-lucide="graduation-cap" style="width:16px; height:16px;"></i> Student Portal
+      </a>
+    </div>
+
+    <div class="card-apple" style="background: rgba(18, 24, 38, 0.95); border:1px solid rgba(255,255,255,0.1); border-radius:24px; padding:40px; box-shadow:0 25px 50px -12px rgba(0,0,0,0.5);">
+      
+      <div style="text-align:center; margin-bottom:28px;">
+        <div class="brand-icon" style="margin:0 auto 16px; width:52px; height:52px; font-size:26px;">✦</div>
+        <div style="display:inline-flex; align-items:center; gap:6px; background:rgba(0,122,255,0.15); color:#60A5FA; border:1px solid rgba(0,122,255,0.3); padding:3px 10px; border-radius:20px; font-size:11px; font-weight:800; letter-spacing:0.05em; margin-bottom:8px;">
+          FACULTY &amp; ADMIN ACCESS
+        </div>
+        <h1 style="font-size:22px; font-weight:800; color:white;">Staff Portal Sign In</h1>
+        <p style="font-size:13px; color: #94A3B8; margin-top:6px;">EduSense Institutional Intelligence &amp; Governance</p>
+      </div>
+
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          {% for category, message in messages %}
+            <div class="alert-item alert-{{ 'success' if category == 'success' else 'error' }}" style="margin-bottom:20px;">
+              {{ message }}
+            </div>
+          {% endfor %}
+        {% endif %}
+      {% endwith %}
+
+      <form action="{{ url_for('login') }}" method="POST">
+        <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token', '') }}">
+        <div class="form-group">
+          <label class="form-label" style="color:#CBD5E1;">Faculty Username / Email</label>
+          <input type="text" name="username" class="form-input" placeholder="e.g. staff@college.edu or admin" required style="background:rgba(255,255,255,0.05); color:white; border-color:rgba(255,255,255,0.15);">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" style="color:#CBD5E1;">Password</label>
+          <input type="password" name="password" class="form-input" placeholder="••••••••" required style="background:rgba(255,255,255,0.05); color:white; border-color:rgba(255,255,255,0.15);">
+        </div>
+
+        <button type="submit" class="btn-apple btn-primary-apple" style="width:100%; padding:14px; margin-top:10px; font-size:15px; font-weight:700;">
+          Sign In to Staff Portal &rarr;
+        </button>
+      </form>
+
+      <div style="margin-top:24px; text-align:center; border-top:1px solid rgba(255,255,255,0.08); padding-top:20px;">
+        <p style="font-size:12px; color:#64748B;">
+          Are you a Student? 
+          <a href="/student/login" style="color:#818CF8; text-decoration:none; font-weight:700; margin-left:4px;">
+            Go to Student Portal &rarr;
+          </a>
+        </p>
+      </div>
+
+    </div>
+  </div>
+
+  <script>lucide.createIcons();</script>
+</body>
+</html>

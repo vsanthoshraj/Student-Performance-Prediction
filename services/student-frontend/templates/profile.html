@@ -1,0 +1,369 @@
+{% extends "base.html" %}
+
+{% block title %}Student Identity Profile — Semesters 1-8 Marksheet Summary{% endblock %}
+{% block head_scripts %}<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>{% endblock %}
+
+{% block content %}
+
+<!-- Hero Profile Banner -->
+<div class="glass-card" style="margin-bottom: 24px;">
+  <div class="hero-profile">
+    <div style="display:flex; align-items:center; gap:20px;">
+      <div class="avatar-ring">
+        {{ student.get('Name', 'S')[0] }}
+      </div>
+      <div>
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <h2 style="font-size:24px; font-weight:800; color:var(--text-primary); margin:0;">
+            {{ student.get('Name', 'Student') }}
+          </h2>
+          <span class="standing-badge">{{ standing }}</span>
+        </div>
+        <p style="font-size:13px; color:var(--text-secondary); margin-top:6px;">
+          Roll No: <strong style="color:var(--text-primary);">{{ student.get('Student ID') or student.get('student_id', '—') }}</strong> | DOB: <strong style="color:var(--text-primary);">{{ student.get('DOB') or student.get('dob', '—') }}</strong> | Department of {{ student.get('Department') or student.get('department', '—') }}{% if student.get('Batch') or student.get('Year') %} ({{ student.get('Batch') or student.get('Year') }}){% endif %}
+        </p>
+      </div>
+    </div>
+
+    <div style="display:flex; gap:14px; flex-wrap:wrap;">
+      <div class="metric-pill">
+        <div class="metric-value">{{ cgpa }}</div>
+        <div class="metric-label">Cumulative CGPA</div>
+      </div>
+      <div class="metric-pill">
+        <div class="metric-value" style="color:#34C759;">{{ overall_attendance }}%</div>
+        <div class="metric-label">Overall Attendance</div>
+      </div>
+      <div class="metric-pill">
+        <div class="metric-value" style="color:var(--color-accent);">{{ sem_summaries|length }}/8</div>
+        <div class="metric-label">Completed Sems</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SGPA Trend Chart & Academic Standing Overview -->
+<div style="display:grid; grid-template-columns: 1.4fr 1fr; gap:24px; margin-bottom:28px;">
+  <!-- Left: SGPA Progression Chart -->
+  <div class="glass-card" style="margin-bottom:0; display:flex; flex-direction:column;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+      <div>
+        <h3 style="font-size:16px; font-weight:800; color:var(--text-primary); margin:0;">
+          <i data-lucide="trending-up" style="width:18px; height:18px; vertical-align:middle; color:var(--color-accent);"></i> SGPA Progression Trend
+        </h3>
+        <p style="font-size:12px; color:var(--text-secondary); margin-top:2px;">Credit-weighted SGPA curve across evaluated semesters</p>
+      </div>
+    </div>
+    <div style="position:relative; height:200px; width:100%;">
+      <canvas id="sgpaTrendChart"></canvas>
+    </div>
+  </div>
+
+  <!-- Right: Academic Standing & Status Snapshot -->
+  <div class="glass-card" style="margin-bottom:0;">
+    <h3 style="font-size:16px; font-weight:800; color:var(--text-primary); margin-bottom:14px;">
+      <i data-lucide="award" style="width:18px; height:18px; vertical-align:middle; color:#F59E0B;"></i> Academic Standing
+    </h3>
+    <div style="background:#F8FAFC; border:1px solid var(--border-light); border-radius:12px; padding:16px; margin-bottom:14px;">
+      <div style="font-size:12px; color:var(--text-secondary); text-transform:uppercase; font-weight:700;">Degree Classification</div>
+      <div style="font-size:18px; font-weight:800; color:var(--color-accent); margin-top:4px;">{{ standing }}</div>
+    </div>
+    <ul style="list-style:none; padding:0; margin:0; font-size:13px; color:var(--text-secondary); display:flex; flex-direction:column; gap:8px;">
+      <li style="display:flex; align-items:center; gap:8px;">
+        <i data-lucide="check" style="width:14px; height:14px; color:#34C759;"></i>
+        <span>UGC & Anna University 10-point scale compliant</span>
+      </li>
+      <li style="display:flex; align-items:center; gap:8px;">
+        <i data-lucide="check" style="width:14px; height:14px; color:#34C759;"></i>
+        <span>Identity records verified via Centralized IAM Service</span>
+      </li>
+      <li style="display:flex; align-items:center; gap:8px;">
+        <i data-lucide="check" style="width:14px; height:14px; color:#34C759;"></i>
+        <span>Real-time marksheet breakdown by faculty departments</span>
+      </li>
+    </ul>
+  </div>
+</div>
+
+<!-- 8 Semester Summary Navigation Cards -->
+<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+  <h3 style="font-size:18px; font-weight:800; color:var(--text-primary); margin:0;">
+    Semesters 1–8 Marksheets & Summaries
+  </h3>
+  <span style="font-size:12px; color:var(--text-secondary);">Click any semester to inspect subjects</span>
+</div>
+
+<div class="sem-grid">
+  {% for sem in range(1, 9) %}
+    {% set s_summary = (sem_summaries | selectattr('sem_no', 'equalto', sem) | list | first) %}
+    <a href="{{ url_for('student_profile', student_id=student.get('Student ID')) }}?sem={{ sem }}" class="sem-card {% if selected_sem == sem %}active{% endif %}">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <span style="font-size:13px; font-weight:800; color:var(--text-primary);">Semester {{ sem }}</span>
+        {% if s_summary %}
+          <span style="font-size:11px; font-weight:700; color:{{ '#34C759' if s_summary.status == 'Pass' else '#FF3B30' }};">
+            {{ s_summary.status }}
+          </span>
+        {% else %}
+          <span style="font-size:11px; color:var(--text-muted);">Upcoming</span>
+        {% endif %}
+      </div>
+
+      {% if s_summary %}
+        <div style="font-size:22px; font-weight:800; color:var(--color-accent);">
+          {{ s_summary.sgpa }} <span style="font-size:12px; color:var(--text-secondary);">SGPA</span>
+        </div>
+        <div style="font-size:12px; color:var(--text-secondary); margin-top:4px;">
+          Avg: {{ s_summary.avg_marks }}% &bull; Att: {{ s_summary.attendance }}%
+        </div>
+      {% else %}
+        <div style="font-size:13px; color:var(--text-muted); margin-top:10px;">
+          Marksheet Pending
+        </div>
+      {% endif %}
+    </a>
+  {% endfor %}
+</div>
+
+<!-- Selected Semester Marksheet Table -->
+<div class="glass-card">
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; flex-wrap:wrap; gap:12px;">
+    <div>
+      <h3 style="font-size:18px; font-weight:800; color:var(--text-primary); margin:0;">
+        Semester {{ selected_sem }} Subject Marksheet Breakdown
+      </h3>
+      <p style="font-size:12px; color:var(--text-secondary); margin-top:2px;">Coursewise marks, UGC letter grades, and earned credits</p>
+    </div>
+    <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+      <input type="text" id="subjectFilterInput" placeholder="Filter courses..." style="padding:6px 12px; font-size:12px; border:1px solid var(--border-light); border-radius:8px; outline:none; background:#FFFFFF;">
+      <span style="font-size:12px; color:var(--text-primary); background:#F8FAFC; border:1px solid var(--border-light); padding:6px 14px; border-radius:12px; font-weight:600;" id="subjectCountPill">
+        Total Subjects: {{ sem_marks|length }}
+      </span>
+      <button type="button" onclick="window.print()" class="btn-apple"
+              style="padding:6px 12px; font-size:12px; font-weight:700; background:#F0F7FF; color:var(--color-accent); border:1px solid rgba(0,122,255,0.25); border-radius:8px; cursor:pointer; display:inline-flex; align-items:center; gap:5px;">
+        <i data-lucide="printer" style="width:13px; height:13px;"></i> Print Marksheet
+      </button>
+    </div>
+  </div>
+
+  <table class="table-glass" id="studentMarksTable">
+    <thead>
+      <tr>
+        <th class="sub-sortable-th" data-col="code" style="cursor:pointer;">Subject Code <span class="sub-sort-ind">▲</span></th>
+        <th class="sub-sortable-th" data-col="name" style="cursor:pointer;">Subject Title <span class="sub-sort-ind">⇅</span></th>
+        <th class="sub-sortable-th" data-col="internal" style="cursor:pointer; text-align:right;">Internal (40) <span class="sub-sort-ind">⇅</span></th>
+        <th class="sub-sortable-th" data-col="external" style="cursor:pointer; text-align:right;">External (60) <span class="sub-sort-ind">⇅</span></th>
+        <th class="sub-sortable-th" data-col="total" style="cursor:pointer; text-align:right;">Total (100) <span class="sub-sort-ind">⇅</span></th>
+        <th class="sub-sortable-th" data-col="grade" style="cursor:pointer; text-align:center;">Grade <span class="sub-sort-ind">⇅</span></th>
+        <th class="sub-sortable-th" data-col="attendance" style="cursor:pointer; text-align:right;">Attendance <span class="sub-sort-ind">⇅</span></th>
+        <th class="sub-sortable-th" data-col="credits" style="cursor:pointer; text-align:center;">Credits <span class="sub-sort-ind">⇅</span></th>
+      </tr>
+    </thead>
+    <tbody id="studentMarksTbody">
+      {% for m in sem_marks %}
+      <tr class="subject-row"
+          data-code="{{ m.subject_code|lower }}"
+          data-name="{{ m.subject_name|lower }}"
+          data-internal="{{ m.internal_marks }}"
+          data-external="{{ m.external_marks }}"
+          data-total="{{ m.total_marks }}"
+          data-grade="{{ m.grade|lower }}"
+          data-attendance="{{ m.attendance }}"
+          data-credits="{{ m.credits }}">
+        <td style="font-weight:700; color:var(--color-accent); font-family:monospace;">{{ m.subject_code }}</td>
+        <td style="font-weight:600; color:var(--text-primary);">{{ m.subject_name }}</td>
+        <td style="text-align:right;">{{ m.internal_marks }}</td>
+        <td style="text-align:right;">{{ m.external_marks }}</td>
+        <td style="font-weight:800; color:var(--text-primary); text-align:right;">{{ m.total_marks }}</td>
+        <td style="text-align:center;">
+          <span class="grade-badge grade-{{ 'O' if m.grade in ['O', 'A+'] else ('A' if m.grade == 'A' else ('B' if m.grade in ['B+', 'B', 'C'] else 'U')) }}">
+            {{ m.grade }}
+          </span>
+        </td>
+        <td style="text-align:right; font-weight:600;">{{ m.attendance }}%</td>
+        <td style="font-weight:700; text-align:center;">{{ m.credits }}</td>
+      </tr>
+      {% else %}
+      <tr>
+        <td colspan="8" style="text-align:center; padding:36px; color:var(--text-muted);">
+          No mark records available for Semester {{ selected_sem }}. Click another semester above to view completed marksheets.
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<!-- Faculty Advising & Remedial Action Plans Section -->
+<div class="glass-card" style="margin-top:28px;">
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:18px;">
+    <div>
+      <h3 style="font-size:18px; font-weight:800; color:var(--text-primary); margin:0;">
+        <i data-lucide="compass" style="width:20px; height:20px; vertical-align:middle; color:var(--color-accent);"></i> Faculty Advising & Action Plans
+      </h3>
+      <p style="font-size:12px; color:var(--text-secondary); margin-top:2px;">Official mentorship recommendations, remediation plans, and milestone target dates</p>
+    </div>
+    <span style="font-size:12px; color:var(--text-secondary);">Records: {{ advising_history|length }}</span>
+  </div>
+
+  {% if advising_history %}
+    <div style="display:flex; flex-direction:column; gap:14px;">
+      {% for rec in advising_history %}
+      <div style="background:#F8FAFC; border:1px solid var(--border-light); border-radius:12px; padding:16px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <span style="font-size:13px; font-weight:700; color:var(--text-primary);">
+            <i data-lucide="user" style="width:14px; height:14px; vertical-align:middle; color:var(--color-accent);"></i> Advisor: {{ rec.staff_name or ('#' ~ rec.advised_by_staff_id) or 'Faculty Advisor' }}
+          </span>
+          <span style="font-size:12px; color:var(--text-muted);">
+            Target Date: <strong style="color:var(--text-primary);">{{ rec.target_date or 'Ongoing' }}</strong>
+          </span>
+        </div>
+        <p style="font-size:13px; color:var(--text-primary); margin:0 0 8px 0; font-weight:500;">
+          {{ rec.advising_notes }}
+        </p>
+        {% if rec.action_plan %}
+        <div style="background:white; border:1px solid var(--border-light); border-radius:8px; padding:10px 14px; font-size:12px; color:var(--text-secondary);">
+          <strong style="color:var(--color-accent);">Action Plan:</strong> {{ rec.action_plan }}
+        </div>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div style="text-align:center; padding:24px; color:var(--text-muted); font-size:13px;">
+      <i data-lucide="check-circle-2" style="width:32px; height:32px; stroke-width:1.5; color:#34C759; margin-bottom:6px; display:inline-block;"></i>
+      <p>No active advising or remedial intervention records. Academic progress is in good standing.</p>
+    </div>
+  {% endif %}
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const ctx = document.getElementById('sgpaTrendChart');
+  if (ctx && typeof Chart !== 'undefined') {
+    // Generate data array for sem 1 to 8
+    const sems = [1, 2, 3, 4, 5, 6, 7, 8];
+    const semMap = {};
+    {% for s in sem_summaries %}
+      semMap[{{ s.sem_no }}] = {{ s.sgpa }};
+    {% endfor %}
+
+    const sgpaPoints = sems.map(sem => semMap[sem] !== undefined ? semMap[sem] : null);
+
+    new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: ['Sem 1', 'Sem 2', 'Sem 3', 'Sem 4', 'Sem 5', 'Sem 6', 'Sem 7', 'Sem 8'],
+        datasets: [{
+          label: 'SGPA',
+          data: sgpaPoints,
+          borderColor: '#007AFF',
+          backgroundColor: 'rgba(0, 122, 255, 0.08)',
+          fill: true,
+          tension: 0.35,
+          borderWidth: 3,
+          pointBackgroundColor: '#007AFF',
+          pointRadius: 5,
+          pointHoverRadius: 7,
+          spanGaps: true
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          y: {
+            min: 0,
+            max: 10,
+            ticks: { stepSize: 2 }
+          },
+          x: {
+            grid: { display: false }
+          }
+        },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: (item) => `SGPA: ${item.formattedValue}`
+            }
+          }
+        }
+      }
+    });
+  }
+
+  // Course Marksheet Table Filter & Sort
+  const subFilter = document.getElementById('subjectFilterInput');
+  const subTbody = document.getElementById('studentMarksTbody');
+  const subRows = subTbody ? Array.from(subTbody.querySelectorAll('.subject-row')) : [];
+  const subCountPill = document.getElementById('subjectCountPill');
+
+  let subSortCol = 'code';
+  let subSortAsc = true;
+
+  function filterAndSortSubjects() {
+    const q = (subFilter ? subFilter.value : '').toLowerCase().trim();
+    let visible = [];
+
+    subRows.forEach(r => {
+      const code = r.getAttribute('data-code') || '';
+      const name = r.getAttribute('data-name') || '';
+      const grade = r.getAttribute('data-grade') || '';
+
+      if (!q || code.includes(q) || name.includes(q) || grade.includes(q)) {
+        r.style.display = '';
+        visible.push(r);
+      } else {
+        r.style.display = 'none';
+      }
+    });
+
+    visible.sort((a, b) => {
+      let valA, valB;
+      if (['internal', 'external', 'total', 'attendance', 'credits'].includes(subSortCol)) {
+        valA = parseFloat(a.getAttribute(`data-${subSortCol}`)) || 0;
+        valB = parseFloat(b.getAttribute(`data-${subSortCol}`)) || 0;
+        return subSortAsc ? valA - valB : valB - valA;
+      } else {
+        valA = (a.getAttribute(`data-${subSortCol}`) || '').toLowerCase();
+        valB = (b.getAttribute(`data-${subSortCol}`) || '').toLowerCase();
+        return subSortAsc ? valA.localeCompare(valB) : valB.localeCompare(valA);
+      }
+    });
+
+    visible.forEach(r => subTbody.appendChild(r));
+
+    if (subCountPill) {
+      subCountPill.textContent = `Showing: ${visible.length} of ${subRows.length}`;
+    }
+
+    document.querySelectorAll('.sub-sortable-th').forEach(th => {
+      const col = th.getAttribute('data-col');
+      const ind = th.querySelector('.sub-sort-ind');
+      if (col === subSortCol) {
+        th.style.color = 'var(--color-accent)';
+        if (ind) ind.textContent = subSortAsc ? '▲' : '▼';
+      } else {
+        th.style.color = '';
+        if (ind) ind.textContent = '⇅';
+      }
+    });
+  }
+
+  if (subFilter) subFilter.addEventListener('input', filterAndSortSubjects);
+
+  document.querySelectorAll('.sub-sortable-th').forEach(th => {
+    th.addEventListener('click', function () {
+      const col = this.getAttribute('data-col');
+      if (subSortCol === col) {
+        subSortAsc = !subSortAsc;
+      } else {
+        subSortCol = col;
+        subSortAsc = true;
+      }
+      filterAndSortSubjects();
+    });
+  });
+});
+</script>
+{% endblock %}

@@ -1,44 +1,15 @@
+version: '3.8'
+
 services:
-  nginx:
-    image: nginx:1.25-alpine
-    container_name: edusense_nginx
-    ports:
-      - "80:80"
-    volumes:
-      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
-    depends_on:
-      web:
-        condition: service_healthy
-    restart: always
-
-  web:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    image: vsanthoshraj/student-performance-prediction:latest
-    container_name: edusense_app
-    ports:
-      - "5000:5000"
-    environment:
-      - PORT=5000
-      - MYSQL_HOST=db
-      - MYSQL_PORT=3306
-      - MYSQL_USER=myuser
-      - MYSQL_PASSWORD=mypassword
-      - MYSQL_DATABASE=edusense_db
-    depends_on:
-      db:
-        condition: service_healthy
-    restart: always
-
-  db:
+  # -----------------------------------------------------------------
+  # 1. DATABASE SERVERS (SEGREGATED PERSISTENCE)
+  # -----------------------------------------------------------------
+  iam_db:
     image: mysql:8.0
-    container_name: edusense_db
+    container_name: edusense_iam_db
     environment:
       MYSQL_ROOT_PASSWORD: root123
-      MYSQL_DATABASE: edusense_db
-      MYSQL_USER: myuser
-      MYSQL_PASSWORD: mypassword
+      MYSQL_DATABASE: iam_db
     command: >
       --performance_schema=OFF
       --innodb_buffer_pool_size=64M
@@ -51,8 +22,182 @@ services:
     ports:
       - "3307:3306"
     volumes:
-      - mysql_data:/var/lib/mysql
+      - ./database/iam_db/init.sql:/docker-entrypoint-initdb.d/init.sql
+      - iam_db_data:/var/lib/mysql
+    restart: always
+
+  staff_db:
+    image: mysql:8.0
+    container_name: edusense_staff_db
+    environment:
+      MYSQL_ROOT_PASSWORD: root123
+      MYSQL_DATABASE: staff_db
+    command: >
+      --performance_schema=OFF
+      --innodb_buffer_pool_size=64M
+      --max_connections=20
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-proot123"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    ports:
+      - "3308:3306"
+    volumes:
+      - ./database/staff_db/init.sql:/docker-entrypoint-initdb.d/init.sql
+      - staff_db_data:/var/lib/mysql
+    restart: always
+
+  student_db:
+    image: mysql:8.0
+    container_name: edusense_student_db
+    environment:
+      MYSQL_ROOT_PASSWORD: root123
+      MYSQL_DATABASE: student_db
+    command: >
+      --performance_schema=OFF
+      --innodb_buffer_pool_size=64M
+      --max_connections=20
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-proot123"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    ports:
+      - "3309:3306"
+    volumes:
+      - ./database/student_db/init.sql:/docker-entrypoint-initdb.d/init.sql
+      - student_db_data:/var/lib/mysql
+    restart: always
+
+  # -----------------------------------------------------------------
+  # 2. IAM MICROSERVICE (CENTRALIZED IDENTITY)
+  # -----------------------------------------------------------------
+  iam-service:
+    build:
+      context: ./services/iam-service
+      dockerfile: Dockerfile
+    image: vsanthoshraj/student-performance-prediction-iam-service:latest
+    container_name: edusense_iam_service
+    ports:
+      - "5000:5000"
+    environment:
+      - PORT=5000
+      - MYSQL_HOST=iam_db
+      - MYSQL_PORT=3306
+      - MYSQL_USER=root
+      - MYSQL_PASSWORD=root123
+      - MYSQL_DATABASE=iam_db
+      - JWT_SECRET=edusense_super_secret_jwt_key_2026
+    depends_on:
+      iam_db:
+        condition: service_healthy
+    restart: always
+
+  # -----------------------------------------------------------------
+  # 3. BACKEND MICROSERVICES
+  # -----------------------------------------------------------------
+  staff-backend:
+    build:
+      context: ./services/staff-backend
+      dockerfile: Dockerfile
+    image: vsanthoshraj/student-performance-prediction-staff-backend:latest
+    container_name: edusense_staff_backend
+    ports:
+      - "5001:5001"
+    environment:
+      - PORT=5001
+      - MYSQL_HOST=staff_db
+      - MYSQL_PORT=3306
+      - MYSQL_USER=root
+      - MYSQL_PASSWORD=root123
+      - MYSQL_DATABASE=staff_db
+      - IAM_SERVICE_URL=http://iam-service:5000
+      - STUDENT_BACKEND_URL=http://student-backend:5002
+    depends_on:
+      staff_db:
+        condition: service_healthy
+      iam-service:
+        condition: service_started
+    restart: always
+
+  student-backend:
+    build:
+      context: ./services/student-backend
+      dockerfile: Dockerfile
+    image: vsanthoshraj/student-performance-prediction-student-backend:latest
+    container_name: edusense_student_backend
+    ports:
+      - "5002:5002"
+    environment:
+      - PORT=5002
+      - MYSQL_HOST=student_db
+      - MYSQL_PORT=3306
+      - MYSQL_USER=root
+      - MYSQL_PASSWORD=root123
+      - MYSQL_DATABASE=student_db
+      - IAM_SERVICE_URL=http://iam-service:5000
+    depends_on:
+      student_db:
+        condition: service_healthy
+      iam-service:
+        condition: service_started
+    restart: always
+
+  # -----------------------------------------------------------------
+  # 4. FRONTEND MICROSERVICES
+  # -----------------------------------------------------------------
+  staff-frontend:
+    build:
+      context: ./services/staff-frontend
+      dockerfile: Dockerfile
+    image: vsanthoshraj/student-performance-prediction-staff-frontend:latest
+    container_name: edusense_staff_frontend
+    ports:
+      - "3001:3001"
+    environment:
+      - PORT=3001
+      - IAM_SERVICE_URL=http://iam-service:5000
+      - STAFF_BACKEND_URL=http://staff-backend:5001
+    depends_on:
+      - staff-backend
+      - iam-service
+    restart: always
+
+  student-frontend:
+    build:
+      context: ./services/student-frontend
+      dockerfile: Dockerfile
+    image: vsanthoshraj/student-performance-prediction-student-frontend:latest
+    container_name: edusense_student_frontend
+    ports:
+      - "3002:3002"
+    environment:
+      - PORT=3002
+      - IAM_SERVICE_URL=http://iam-service:5000
+      - STUDENT_BACKEND_URL=http://student-backend:5002
+    depends_on:
+      - student-backend
+      - iam-service
+    restart: always
+
+  # -----------------------------------------------------------------
+  # 5. API GATEWAY & REVERSE PROXY
+  # -----------------------------------------------------------------
+  nginx-gateway:
+    image: nginx:1.25-alpine
+    container_name: edusense_nginx_gateway
+    ports:
+      - "${GATEWAY_PORT:-80}:80"
+    volumes:
+      - ./gateway/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - staff-frontend
+      - student-frontend
+      - iam-service
     restart: always
 
 volumes:
-  mysql_data:
+  iam_db_data:
+  staff_db_data:
+  student_db_data:

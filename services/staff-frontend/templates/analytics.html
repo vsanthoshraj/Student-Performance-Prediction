@@ -1,0 +1,169 @@
+{% extends "base.html" %}
+
+{% block title %}Risk Analytics — EduSense Staff Service{% endblock %}
+{% block header_title %}Academic Risk Analytics & Cohort Insights{% endblock %}
+
+{% block content %}
+<!-- Cohort Overview KPIs -->
+<div class="kpi-grid" style="margin-bottom:28px;">
+  <div class="card-apple">
+    <span class="card-title"><i data-lucide="calendar-check"></i> Average Attendance</span>
+    <div class="card-value" style="color:var(--color-accent);">{{ stats.get('avg_attendance', 0) }}%</div>
+    <div class="card-subtext">Class Overall Cumulative Attendance</div>
+  </div>
+
+  <div class="card-apple">
+    <span class="card-title"><i data-lucide="graduation-cap"></i> Average Marks</span>
+    <div class="card-value" style="color:var(--color-accent);">{{ stats.get('avg_marks', 0) }}<span style="font-size:16px; color:var(--text-secondary);">/100</span></div>
+    <div class="card-subtext">Across Internal & Semester Exams</div>
+  </div>
+
+  <div class="card-apple">
+    <span class="card-title"><i data-lucide="file-check"></i> Average Assignment</span>
+    <div class="card-value" style="color:var(--color-accent);">{{ stats.get('avg_assignment', 0) }}%</div>
+    <div class="card-subtext">Continuous Assessment Benchmark</div>
+  </div>
+
+  <div class="card-apple">
+    <span class="card-title"><i data-lucide="activity"></i> Mean Risk Index</span>
+    <div class="card-value" style="color:{{ '#34C759' if stats.get('avg_risk_score', 0) < 35 else ('#FF9500' if stats.get('avg_risk_score', 0) < 60 else '#FF3B30') }};">
+      {{ stats.get('avg_risk_score', 0) }}<span style="font-size:16px; color:var(--text-secondary);">/100</span>
+    </div>
+    <div class="card-subtext">Deficit-Weighted Composite Risk</div>
+  </div>
+</div>
+
+<!-- Visual Analytics Graphs (2 Columns) -->
+<div style="display:grid; grid-template-columns: 1fr 1fr; gap:24px; margin-bottom:28px;">
+  <!-- Department Distribution -->
+  <div class="card-apple">
+    <div class="section-heading" style="margin-bottom:12px;">
+      <div>
+        <h3 class="card-title" style="font-size:16px; margin:0;"><i data-lucide="building-2"></i> Department Risk Distribution</h3>
+        <p class="card-subtext">Comparison of student standing across academic departments</p>
+      </div>
+    </div>
+    <div style="position:relative; height:260px; width:100%;">
+      <canvas id="deptBarChart"></canvas>
+    </div>
+  </div>
+
+  <!-- Score Distribution Histogram -->
+  <div class="card-apple">
+    <div class="section-heading" style="margin-bottom:12px;">
+      <div>
+        <h3 class="card-title" style="font-size:16px; margin:0;"><i data-lucide="bar-chart"></i> Marks & Attendance Bands</h3>
+        <p class="card-subtext">Frequency distribution across performance brackets</p>
+      </div>
+    </div>
+    <div style="position:relative; height:260px; width:100%;">
+      <canvas id="distroBarChart"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- Department-Wise Table -->
+<div class="card-apple">
+  <div class="section-heading" style="margin-bottom:16px;">
+    <div>
+      <h3 class="card-title" style="font-size:18px; margin:0;"><i data-lucide="table"></i> Department-Wise Academic Health</h3>
+      <p class="card-subtext">Detailed cohort breakdown and average marks per department</p>
+    </div>
+  </div>
+  <div class="table-responsive">
+    <table class="table-apple">
+      <thead>
+        <tr>
+          <th>Department</th>
+          <th>Total Students</th>
+          <th>Average Marks</th>
+          <th>Good Standing</th>
+          <th>Warning Needed</th>
+          <th>Critical At-Risk</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for dept, dstat in dept_stats.items() %}
+        <tr>
+          <td style="font-weight:700; color:var(--text-primary);">{{ dept }}</td>
+          <td>{{ dstat.count }}</td>
+          <td style="font-weight:700; color:var(--color-accent);">{{ dstat.avg_marks }}/100</td>
+          <td><span class="badge-status badge-good"><span class="dot"></span> {{ dstat.good }}</span></td>
+          <td><span class="badge-status badge-warning"><span class="dot"></span> {{ dstat.warning }}</span></td>
+          <td><span class="badge-status badge-risk"><span class="dot"></span> {{ dstat.at_risk }}</span></td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="6" style="text-align:center; padding:30px; color:var(--text-muted);">No department analytics available.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  // 1. Dept Breakdown Chart
+  const deptCtx = document.getElementById('deptBarChart');
+  if (deptCtx && typeof Chart !== 'undefined') {
+    const deptLabels = {{ dept_stats.keys() | list | tojson }};
+    const goodData = [{% for d in dept_stats.values() %}{{ d.good }},{% endfor %}];
+    const warnData = [{% for d in dept_stats.values() %}{{ d.warning }},{% endfor %}];
+    const riskData = [{% for d in dept_stats.values() %}{{ d.at_risk }},{% endfor %}];
+
+    new Chart(deptCtx, {
+      type: 'bar',
+      data: {
+        labels: deptLabels,
+        datasets: [
+          { label: 'Good', data: goodData, backgroundColor: '#34C759', borderRadius: 4 },
+          { label: 'Warning', data: warnData, backgroundColor: '#FF9500', borderRadius: 4 },
+          { label: 'At Risk', data: riskData, backgroundColor: '#FF3B30', borderRadius: 4 }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          x: { stacked: true, grid: { display: false } },
+          y: { stacked: true, beginAtZero: true, ticks: { precision: 0 } }
+        },
+        plugins: {
+          legend: { position: 'bottom', labels: { usePointStyle: true, padding: 12 } }
+        }
+      }
+    });
+  }
+
+  // 2. Score/Attendance Distribution Histogram
+  const distroCtx = document.getElementById('distroBarChart');
+  if (distroCtx && typeof Chart !== 'undefined') {
+    const attCounts = {{ stats.get('attendance_counts', [0,0,0,0,0]) | tojson }};
+    const marksCounts = {{ stats.get('marks_counts', [0,0,0,0,0]) | tojson }};
+
+    new Chart(distroCtx, {
+      type: 'bar',
+      data: {
+        labels: ['< 50%', '50–59%', '60–74%', '75–89%', '90–100%'],
+        datasets: [
+          { label: 'Attendance Spread', data: attCounts, backgroundColor: 'rgba(0, 122, 255, 0.75)', borderRadius: 6 },
+          { label: 'Marks Spread', data: marksCounts, backgroundColor: 'rgba(88, 86, 214, 0.75)', borderRadius: 6 }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          x: { grid: { display: false } },
+          y: { beginAtZero: true, ticks: { precision: 0 } }
+        },
+        plugins: {
+          legend: { position: 'bottom', labels: { usePointStyle: true, padding: 12 } }
+        }
+      }
+    });
+  }
+});
+</script>
+{% endblock %}

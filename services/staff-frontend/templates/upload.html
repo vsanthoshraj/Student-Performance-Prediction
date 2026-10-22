@@ -1,0 +1,156 @@
+{% extends "base.html" %}
+
+{% block title %}Batch Excel Upload — JACSI Staff Portal{% endblock %}
+{% block header_title %}Batch Student Onboarding &amp; Excel Marksheet Ingestion{% endblock %}
+
+{% block content %}
+<div style="display:grid; grid-template-columns: 1.25fr 1fr; gap:28px;">
+
+  <!-- Left: Excel Sheet Upload Card -->
+  <div class="card-apple">
+    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; flex-wrap:wrap; gap:10px;">
+      <h3 class="card-title" style="font-size:18px; margin:0;">
+        <i data-lucide="file-up" style="color:var(--color-accent);"></i> Upload Semester Excel Sheet
+      </h3>
+      <a id="downloadTemplateLink" href="{{ url_for('download_template', sem_no=5) }}" class="btn-apple btn-secondary-apple btn-sm">
+        <i data-lucide="download"></i> Download Sem 5 Template
+      </a>
+    </div>
+
+    <p style="font-size:13px; color:var(--text-secondary); margin-bottom:20px; line-height:1.5;">
+      Upload official semester marksheet spreadsheets (<code style="background:#F1F5F9; padding:2px 6px; border-radius:4px; font-size:12px;">.xlsx</code>, <code style="background:#F1F5F9; padding:2px 6px; border-radius:4px; font-size:12px;">.xls</code>). The backend calculates UGC credit-weighted SGPA, updates student records, and provisions student portal accounts.
+    </p>
+
+    <form action="{{ url_for('upload_excel') }}" method="POST" enctype="multipart/form-data" id="excelUploadForm">
+      <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token', '') }}">
+
+      <div class="form-group">
+        <label class="form-label" for="sem_select">Target Academic Semester *</label>
+        <select id="sem_select" name="sem_no" class="form-input" onchange="updateTemplateLink(this.value)" required>
+          <option value="1">Semester 1</option>
+          <option value="2">Semester 2</option>
+          <option value="3">Semester 3</option>
+          <option value="4">Semester 4</option>
+          <option value="5" selected>Semester 5 (Current III Year)</option>
+          <option value="6">Semester 6</option>
+          <option value="7">Semester 7</option>
+          <option value="8">Semester 8</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="excel_input">Select Spreadsheet File *</label>
+        <div style="border:2px dashed var(--border-light); border-radius:var(--border-radius-md); padding:24px; text-align:center; background:#F8FAFC; transition:border-color 0.2s; cursor:pointer;" id="dropzone" onclick="document.getElementById('excel_input').click();">
+          <i data-lucide="upload-cloud" style="width:36px; height:36px; color:var(--color-accent); margin-bottom:8px; display:inline-block;"></i>
+          <div style="font-weight:700; font-size:14px; color:var(--text-primary); margin-bottom:4px;">
+            Click to browse or drag &amp; drop marksheet
+          </div>
+          <div style="font-size:12px; color:var(--text-muted);" id="file-chosen-text">
+            Supports Microsoft Excel (.xlsx, .xls) up to 25MB
+          </div>
+          <input id="excel_input" type="file" name="excel_file" accept=".xlsx,.xls" style="display:none;" required onchange="handleFileSelect(this)">
+        </div>
+      </div>
+
+      <button type="submit" class="btn-apple btn-primary-apple" style="width:100%; padding:13px; font-size:14px; margin-top:8px;">
+        <i data-lucide="check-circle-2"></i> Ingest &amp; Process Marksheets
+      </button>
+    </form>
+  </div>
+
+  <!-- Right: Excel Format Guidelines & Batch Information -->
+  <div class="card-apple" style="display:flex; flex-direction:column; justify-content:space-between;">
+    <div>
+      <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:14px;">
+        <h3 class="card-title" style="font-size:18px; margin:0;">
+          <i data-lucide="file-check" style="color:var(--color-good);"></i> Format Specification
+        </h3>
+        <span class="badge-status badge-good" style="font-size:11px;">Validated Schema</span>
+      </div>
+
+      <p style="font-size:13px; color:var(--text-secondary); margin-bottom:16px;">
+        Ensure your Excel spreadsheet contains the following standard columns in Row 1:
+      </p>
+
+      <div style="background:#F8FAFC; border:1px solid var(--border-light); border-radius:10px; overflow:hidden; margin-bottom:18px;">
+        <table style="width:100%; font-size:12px; border-collapse:collapse;">
+          <thead>
+            <tr style="background:#EEF2F6; color:var(--text-secondary); text-align:left;">
+              <th style="padding:8px 12px;">Column Header</th>
+              <th style="padding:8px 12px;">Required</th>
+              <th style="padding:8px 12px;">Example</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr style="border-bottom:1px solid #E2E8F0;">
+              <td style="padding:7px 12px; font-weight:700; font-family:monospace;">Student ID</td>
+              <td style="padding:7px 12px; color:var(--color-risk); font-weight:700;">Yes</td>
+              <td style="padding:7px 12px; color:var(--text-muted);">College Roll / Register No</td>
+            </tr>
+            <tr style="border-bottom:1px solid #E2E8F0;">
+              <td style="padding:7px 12px; font-weight:700; font-family:monospace;">Name</td>
+              <td style="padding:7px 12px; color:var(--color-risk); font-weight:700;">Yes</td>
+              <td style="padding:7px 12px; color:var(--text-muted);">Student Full Name</td>
+            </tr>
+            <tr style="border-bottom:1px solid #E2E8F0;">
+              <td style="padding:7px 12px; font-weight:700; font-family:monospace;">Department</td>
+              <td style="padding:7px 12px; color:var(--color-risk); font-weight:700;">Yes</td>
+              <td style="padding:7px 12px; color:var(--text-muted);">Department Name / Code</td>
+            </tr>
+            <tr style="border-bottom:1px solid #E2E8F0;">
+              <td style="padding:7px 12px; font-weight:700; font-family:monospace;">Batch</td>
+              <td style="padding:7px 12px; color:var(--text-muted);">Optional</td>
+              <td style="padding:7px 12px; color:var(--text-muted);">Academic Batch (YYYY-YYYY)</td>
+            </tr>
+            <tr style="border-bottom:1px solid #E2E8F0;">
+              <td style="padding:7px 12px; font-weight:700; font-family:monospace;">Attendance</td>
+              <td style="padding:7px 12px; color:var(--text-muted);">Optional</td>
+              <td style="padding:7px 12px; color:var(--text-muted);">0.0 - 100.0</td>
+            </tr>
+            <tr>
+              <td style="padding:7px 12px; font-weight:700; font-family:monospace;">Marks</td>
+              <td style="padding:7px 12px; color:var(--text-muted);">Optional</td>
+              <td style="padding:7px 12px; color:var(--text-muted);">85.0</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div style="background:rgba(0, 122, 255, 0.06); border:1px solid rgba(0, 122, 255, 0.2); border-radius:10px; padding:12px 14px; font-size:12px; color:var(--text-secondary); line-height:1.5;">
+        <strong style="color:var(--color-accent); display:block; margin-bottom:4px;">✦ Automated Intelligence:</strong>
+        Each student row automatically calculates official UGC Letter Grades (O, A+, A, B+, B, C, U/RA), credit-weighted SGPA, and triggers early-warning email notifications for students needing academic advising.
+      </div>
+    </div>
+
+    <div style="margin-top:20px; padding-top:16px; border-top:1px solid var(--border-light); display:flex; justify-content:space-between; align-items:center;">
+      <span style="font-size:12px; color:var(--text-muted);">Single student entry?</span>
+      <a href="{{ url_for('students') }}" style="color:var(--color-accent); font-weight:700; font-size:13px; text-decoration:none;">
+        Open Student Directory &rarr;
+      </a>
+    </div>
+  </div>
+
+</div>
+
+<script>
+function updateTemplateLink(semNo) {
+  const link = document.getElementById('downloadTemplateLink');
+  if (link) {
+    link.href = '/download-template/' + semNo;
+    link.innerHTML = '<i data-lucide="download"></i> Download Sem ' + semNo + ' Template';
+    if (window.lucide) lucide.createIcons();
+  }
+}
+
+function handleFileSelect(input) {
+  const fileText = document.getElementById('file-chosen-text');
+  const dropzone = document.getElementById('dropzone');
+  if (input.files && input.files[0]) {
+    const file = input.files[0];
+    const sizeKB = (file.size / 1024).toFixed(1);
+    fileText.innerHTML = '<strong style="color:var(--color-accent);">' + file.name + '</strong> (' + sizeKB + ' KB ready to upload)';
+    if (dropzone) dropzone.style.borderColor = 'var(--color-accent)';
+  }
+}
+</script>
+{% endblock %}

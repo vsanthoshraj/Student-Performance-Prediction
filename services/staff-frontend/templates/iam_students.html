@@ -1,0 +1,585 @@
+{% extends "base.html" %}
+
+{% block title %}Student IAM Portal — Centralized Identity & Access Management{% endblock %}
+{% block header_title %}Student Identity &amp; Access Management (IAM Portal){% endblock %}
+
+{% block content %}
+<div class="iam-container">
+
+  <!-- Overview Summary Cards -->
+  <div class="metrics-grid" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:18px; margin-bottom:24px;">
+    
+    <div class="stat-card" style="background:var(--bg-card); border:1px solid var(--border-light); border-radius:var(--border-radius-lg); padding:20px; box-shadow:var(--shadow-sm); position:relative; overflow:hidden;">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+        <div>
+          <span style="font-size:12px; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.5px;">Total Student Users</span>
+          <h2 style="font-size:28px; font-weight:800; color:var(--text-primary); margin:6px 0 0 0;">{{ total }}</h2>
+        </div>
+        <div style="width:42px; height:42px; border-radius:12px; background:rgba(0,122,255,0.1); color:var(--color-accent); display:flex; align-items:center; justify-content:center;">
+          <i data-lucide="users" style="width:22px; height:22px;"></i>
+        </div>
+      </div>
+      <div style="margin-top:12px; font-size:12px; color:var(--text-secondary); display:flex; align-items:center; gap:6px;">
+        <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--color-good);"></span>
+        <span>{{ provisioned_count }} Provisioned in IAM DB</span>
+      </div>
+    </div>
+
+    <div class="stat-card" style="background:var(--bg-card); border:1px solid var(--border-light); border-radius:var(--border-radius-lg); padding:20px; box-shadow:var(--shadow-sm);">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+        <div>
+          <span style="font-size:12px; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.5px;">Active Accounts</span>
+          <h2 style="font-size:28px; font-weight:800; color:var(--color-good); margin:6px 0 0 0;">{{ active_count }}</h2>
+        </div>
+        <div style="width:42px; height:42px; border-radius:12px; background:rgba(52,199,89,0.12); color:var(--color-good); display:flex; align-items:center; justify-content:center;">
+          <i data-lucide="user-check" style="width:22px; height:22px;"></i>
+        </div>
+      </div>
+      <div style="margin-top:12px; font-size:12px; color:var(--text-secondary);">
+        Roll No &amp; DOB login enabled
+      </div>
+    </div>
+
+    <div class="stat-card" style="background:var(--bg-card); border:1px solid var(--border-light); border-radius:var(--border-radius-lg); padding:20px; box-shadow:var(--shadow-sm);">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+        <div>
+          <span style="font-size:12px; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.5px;">Suspended / Locked</span>
+          <h2 style="font-size:28px; font-weight:800; color:{{ 'var(--color-risk)' if suspended_count > 0 else 'var(--text-muted)' }}; margin:6px 0 0 0;">{{ suspended_count }}</h2>
+        </div>
+        <div style="width:42px; height:42px; border-radius:12px; background:rgba(255,59,48,0.1); color:var(--color-risk); display:flex; align-items:center; justify-content:center;">
+          <i data-lucide="user-x" style="width:22px; height:22px;"></i>
+        </div>
+      </div>
+      <div style="margin-top:12px; font-size:12px; color:var(--text-secondary);">
+        Login blocked by faculty/admin
+      </div>
+    </div>
+
+    <div class="stat-card" style="background:var(--bg-card); border:1px solid var(--border-light); border-radius:var(--border-radius-lg); padding:20px; box-shadow:var(--shadow-sm);">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+        <div>
+          <span style="font-size:12px; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.5px;">IAM Auth Service</span>
+          {% set iam_stat = diagnostics.get('services', {}).get('iam_service', {}) %}
+          <div style="display:flex; align-items:center; gap:8px; margin-top:8px;">
+            <span style="display:inline-block; width:10px; height:10px; border-radius:50%; background:{{ 'var(--color-good)' if iam_stat.get('status') == 'healthy' else 'var(--color-warning)' }};"></span>
+            <span style="font-size:16px; font-weight:800; color:var(--text-primary);">
+              {{ 'Online & Synced' if iam_stat.get('status') == 'healthy' else 'Connecting...' }}
+            </span>
+          </div>
+        </div>
+        <div style="width:42px; height:42px; border-radius:12px; background:rgba(99,102,241,0.12); color:#6366F1; display:flex; align-items:center; justify-content:center;">
+          <i data-lucide="shield-check" style="width:22px; height:22px;"></i>
+        </div>
+      </div>
+      <div style="margin-top:12px; font-size:11px; color:var(--text-muted); display:flex; justify-content:space-between;">
+        <span>Port 5000 (JWT Auth)</span>
+        {% if iam_stat.get('latency_ms') %}
+          <span style="font-weight:700; color:var(--color-good);">{{ iam_stat.get('latency_ms') }} ms</span>
+        {% endif %}
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Main IAM Management Panel -->
+  <div class="glass-card" style="background:var(--bg-card); border:1px solid var(--border-light); border-radius:var(--border-radius-lg); padding:24px; box-shadow:var(--shadow-sm); margin-bottom:24px;">
+    
+    <!-- Header with Action Buttons -->
+    <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:16px; margin-bottom:20px; border-bottom:1px solid var(--border-light); padding-bottom:18px;">
+      <div>
+        <h3 style="font-size:18px; font-weight:800; color:var(--text-primary); margin:0;">
+          Student Identity &amp; Access Governance
+        </h3>
+        <p style="font-size:13px; color:var(--text-secondary); margin:4px 0 0 0;">
+          Students authenticate using their <strong>Roll Number</strong> as Username and <strong>Date of Birth (DOB)</strong> as Password.
+        </p>
+      </div>
+
+      <div style="display:flex; flex-wrap:wrap; align-items:center; gap:10px;">
+        <!-- Test Authentication Modal Trigger -->
+        <button type="button" class="btn-apple" onclick="openTestAuthModal()"
+                style="background:#F0F7FF; color:var(--color-accent); border:1px solid rgba(0,122,255,0.25); display:flex; align-items:center; gap:6px; padding:9px 14px; border-radius:10px; font-weight:700; font-size:13px; cursor:pointer;">
+          <i data-lucide="key-round" style="width:16px; height:16px;"></i> Test Credentials
+        </button>
+
+        <!-- Provision Student Credential Modal Trigger -->
+        <button type="button" class="btn-apple" onclick="openProvisionModal()"
+                style="background:#F5F5F7; color:var(--text-primary); border:1px solid var(--border-light); display:flex; align-items:center; gap:6px; padding:9px 14px; border-radius:10px; font-weight:700; font-size:13px; cursor:pointer;">
+          <i data-lucide="user-plus" style="width:16px; height:16px;"></i> + Provision Student
+        </button>
+
+        <!-- Sync All Students to IAM Form -->
+        <form action="{{ url_for('staff_iam_sync_all') }}" method="POST" style="margin:0;">
+          <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token', '') }}">
+          <button type="submit" class="btn-apple btn-primary-apple" onclick="this.innerHTML='Syncing...'; this.disabled=true; this.form.submit();"
+                  style="background:var(--color-accent-gradient); color:white; border:none; display:flex; align-items:center; gap:6px; padding:9px 16px; border-radius:10px; font-weight:700; font-size:13px; cursor:pointer; box-shadow:var(--shadow-accent);">
+            <i data-lucide="refresh-cw" style="width:16px; height:16px;"></i> Sync All to IAM
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Filters & Search Bar -->
+    <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:14px; margin-bottom:20px;">
+      
+      <div style="position:relative; flex:1; min-width:260px; max-width:400px;">
+        <i data-lucide="search" style="position:absolute; left:12px; top:50%; transform:translateY(-50%); width:16px; height:16px; color:var(--text-muted);"></i>
+        <input type="text" id="iamSearchInput" placeholder="Search by Roll Number, Name, Email..." onkeyup="filterIAMTable()"
+               class="form-input" style="width:100%; padding:10px 14px 10px 36px; border-radius:10px; border:1px solid var(--border-light); font-size:13px; outline:none; background:#FAFAFA;">
+      </div>
+
+      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+        <select id="iamDeptFilter" onchange="filterIAMTable()" class="form-input" style="padding:9px 12px; border-radius:10px; border:1px solid var(--border-light); font-size:13px; background:#FAFAFA;">
+          <option value="">All Departments</option>
+          {% for d in departments %}
+            <option value="{{ d.name }}">{{ d.name }}</option>
+          {% endfor %}
+        </select>
+
+        <select id="iamStatusFilter" onchange="filterIAMTable()" class="form-input" style="padding:9px 12px; border-radius:10px; border:1px solid var(--border-light); font-size:13px; background:#FAFAFA;">
+          <option value="">All Account Statuses</option>
+          <option value="Active">Active Only</option>
+          <option value="Suspended">Suspended Only</option>
+          <option value="Not Provisioned">Unprovisioned Only</option>
+        </select>
+      </div>
+
+    </div>
+
+    <!-- Credentials Table -->
+    <div style="overflow-x:auto;">
+      <table id="iamTable" style="width:100%; border-collapse:collapse; font-size:13px; text-align:left;">
+        <thead>
+          <tr style="border-bottom:2px solid var(--border-light); color:var(--text-muted); font-size:11px; text-transform:uppercase; letter-spacing:0.5px;">
+            <th style="padding:12px 14px;">Roll Number / ID</th>
+            <th style="padding:12px 14px;">Student Name</th>
+            <th style="padding:12px 14px;">Department &amp; Year</th>
+            <th style="padding:12px 14px;">Registered Email</th>
+            <th style="padding:12px 14px;">DOB (Password)</th>
+            <th style="padding:12px 14px;">IAM Status</th>
+            <th style="padding:12px 14px; text-align:right;">Access Controls</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for s in students %}
+          <tr class="iam-row" data-dept="{{ s.department }}" data-status="{{ s.status_label }}"
+              style="border-bottom:1px solid var(--border-light); transition:background 0.15s;"
+              onmouseover="this.style.background='rgba(0,122,255,0.02)';" onmouseout="this.style.background='transparent';">
+            
+            <!-- Roll Number -->
+            <td style="padding:14px; font-weight:700; color:var(--text-primary);">
+              <div style="display:flex; align-items:center; gap:6px;">
+                <code style="background:#F5F5F7; padding:3px 8px; border-radius:6px; font-size:12px; color:var(--color-accent); font-weight:700; border:1px solid var(--border-light);">
+                  {{ s.student_id }}
+                </code>
+                <button type="button" onclick="navigator.clipboard.writeText('{{ s.student_id }}'); alert('Copied Roll No {{ s.student_id }}');" title="Copy Roll Number"
+                        style="background:none; border:none; cursor:pointer; color:var(--text-muted); padding:2px;">
+                  <i data-lucide="copy" style="width:13px; height:13px;"></i>
+                </button>
+              </div>
+            </td>
+
+            <!-- Student Name -->
+            <td style="padding:14px;">
+              <div style="font-weight:700; color:var(--text-primary);">{{ s.name }}</div>
+              <div style="font-size:11px; color:var(--text-muted);">Username: {{ s.username }}</div>
+            </td>
+
+            <!-- Department & Year -->
+            <td style="padding:14px; color:var(--text-secondary);">
+              <div>{{ s.department }}</div>
+              <div style="font-size:11px; color:var(--text-muted);">{{ s.year }}</div>
+            </td>
+
+            <!-- Email -->
+            <td style="padding:14px; color:var(--text-secondary);">
+              {{ s.email }}
+            </td>
+
+            <!-- DOB Password Status -->
+            <td style="padding:14px;">
+              {% if s.dob %}
+                <span style="display:inline-flex; align-items:center; gap:5px; background:rgba(52,199,89,0.1); color:var(--color-good-hover); padding:3px 8px; border-radius:6px; font-weight:700; font-size:11px;">
+                  <i data-lucide="calendar" style="width:12px; height:12px;"></i> {{ s.dob }}
+                </span>
+              {% else %}
+                <span style="display:inline-flex; align-items:center; gap:5px; background:#FFF4E5; color:#D97706; padding:3px 8px; border-radius:6px; font-weight:700; font-size:11px;">
+                  <i data-lucide="key" style="width:12px; height:12px;"></i> Standard Default
+                </span>
+              {% endif %}
+            </td>
+
+            <!-- Account Status -->
+            <td style="padding:14px;">
+              {% if s.iam_provisioned %}
+                {% if s.is_active == 1 %}
+                  <span style="display:inline-flex; align-items:center; gap:5px; background:rgba(52,199,89,0.12); color:#28A745; border:1px solid rgba(52,199,89,0.25); padding:3px 10px; border-radius:20px; font-size:11px; font-weight:700;">
+                    <span style="width:6px; height:6px; border-radius:50%; background:#28A745;"></span> Active
+                  </span>
+                {% else %}
+                  <span style="display:inline-flex; align-items:center; gap:5px; background:rgba(255,59,48,0.1); color:#D70000; border:1px solid rgba(255,59,48,0.25); padding:3px 10px; border-radius:20px; font-size:11px; font-weight:700;">
+                    <span style="width:6px; height:6px; border-radius:50%; background:#D70000;"></span> Suspended
+                  </span>
+                {% endif %}
+              {% else %}
+                <span style="display:inline-flex; align-items:center; gap:5px; background:#FFF4E5; color:#B45309; border:1px solid #FCD34D; padding:3px 10px; border-radius:20px; font-size:11px; font-weight:700;">
+                  Unprovisioned
+                </span>
+              {% endif %}
+            </td>
+
+            <!-- Access Controls -->
+            <td style="padding:14px; text-align:right;">
+              <div style="display:inline-flex; align-items:center; gap:6px; justify-content:flex-end;">
+                
+                <!-- Quick Test Button -->
+                <button type="button" class="btn-apple" title="Test Login for this Student"
+                        onclick="prefillTestAuth('{{ s.student_id }}', '{{ s.dob or s.student_id }}')"
+                        style="padding:6px 10px; font-size:11px; background:#F0F7FF; color:var(--color-accent); border:1px solid rgba(0,122,255,0.2); border-radius:8px; font-weight:700; cursor:pointer;">
+                  <i data-lucide="zap" style="width:12px; height:12px; vertical-align:middle;"></i> Test
+                </button>
+
+                <!-- Reset Password to DOB Form -->
+                <form action="{{ url_for('staff_iam_reset_password') }}" method="POST" style="margin:0; display:inline;"
+                      onsubmit="return confirm('Reset password for {{ s.name }} ({{ s.student_id }}) to their official DOB ({{ s.dob or "Default DOB" }})?');">
+                  <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token', '') }}">
+                  <input type="hidden" name="student_id" value="{{ s.student_id }}">
+                  <input type="hidden" name="dob" value="{{ s.dob }}">
+                  <button type="submit" class="btn-apple" title="Reset Password to official DOB"
+                          style="padding:6px 10px; font-size:11px; background:#F5F5F7; color:var(--text-secondary); border:1px solid var(--border-light); border-radius:8px; font-weight:600; cursor:pointer;">
+                    <i data-lucide="rotate-ccw" style="width:12px; height:12px; vertical-align:middle;"></i> Reset DOB
+                  </button>
+                </form>
+
+                <!-- Custom Password Modal Trigger -->
+                <button type="button" class="btn-apple" title="Set Custom Password"
+                        onclick="openCustomPasswordModal('{{ s.student_id }}', '{{ s.name }}')"
+                        style="padding:6px 10px; font-size:11px; background:#F5F5F7; color:var(--text-secondary); border:1px solid var(--border-light); border-radius:8px; font-weight:600; cursor:pointer;">
+                  <i data-lucide="key" style="width:12px; height:12px; vertical-align:middle;"></i> Change
+                </button>
+
+                <!-- Toggle Active/Suspended Status -->
+                <form action="{{ url_for('staff_iam_toggle_status') }}" method="POST" style="margin:0; display:inline;">
+                  <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token', '') }}">
+                  <input type="hidden" name="student_id" value="{{ s.student_id }}">
+                  <input type="hidden" name="is_active" value="{{ 0 if s.is_active == 1 else 1 }}">
+                  <button type="submit" class="btn-apple" title="{{ 'Suspend Student Account' if s.is_active == 1 else 'Activate Student Account' }}"
+                          style="padding:6px 10px; font-size:11px; background:{{ 'rgba(255,59,48,0.08)' if s.is_active == 1 else 'rgba(52,199,89,0.08)' }}; color:{{ 'var(--color-risk)' if s.is_active == 1 else 'var(--color-good)' }}; border:1px solid {{ 'rgba(255,59,48,0.2)' if s.is_active == 1 else 'rgba(52,199,89,0.2)' }}; border-radius:8px; font-weight:700; cursor:pointer;">
+                    {% if s.is_active == 1 %}
+                      <i data-lucide="lock" style="width:12px; height:12px; vertical-align:middle;"></i> Lock
+                    {% else %}
+                      <i data-lucide="unlock" style="width:12px; height:12px; vertical-align:middle;"></i> Unlock
+                    {% endif %}
+                  </button>
+                </form>
+
+              </div>
+            </td>
+
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+
+      {% if not students %}
+        <div style="text-align:center; padding:48px 24px; color:var(--text-muted);">
+          <i data-lucide="users" style="width:48px; height:48px; margin-bottom:12px; opacity:0.5;"></i>
+          <p style="font-size:15px; font-weight:600; margin-bottom:6px;">No student records found</p>
+          <p style="font-size:13px;">Upload an Excel sheet or add students to automatically provision IAM accounts.</p>
+        </div>
+      {% endif %}
+    </div>
+
+  </div>
+
+  <!-- Security Standards Reference Card -->
+  <div class="glass-card" style="background:#F9FAFB; border:1px solid var(--border-light); border-radius:var(--border-radius-lg); padding:20px; box-shadow:var(--shadow-sm);">
+    <div style="display:flex; align-items:center; gap:10px; margin-bottom:8px;">
+      <i data-lucide="shield-alert" style="width:20px; height:20px; color:var(--color-accent);"></i>
+      <h4 style="font-size:14px; font-weight:800; color:var(--text-primary); margin:0;">EduSense IAM Security Standards</h4>
+    </div>
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:14px; font-size:12px; color:var(--text-secondary); margin-top:12px;">
+      <div style="background:white; padding:12px; border-radius:8px; border:1px solid var(--border-light);">
+        <strong style="color:var(--text-primary); display:block; margin-bottom:4px;">🔑 Password Format Flexibility:</strong>
+        DOB password hashing supports standard dates (<code>DD-MM-YYYY</code>, <code>DD/MM/YYYY</code>, <code>YYYY-MM-DD</code>) and digit strings (<code>DDMMYYYY</code>) with PBKDF2/SHA256 encryption.
+      </div>
+      <div style="background:white; padding:12px; border-radius:8px; border:1px solid var(--border-light);">
+        <strong style="color:var(--text-primary); display:block; margin-bottom:4px;">🛡️ Role-Based Access Control (RBAC):</strong>
+        Student JWT tokens are strictly scoped to <code>role: student</code>. They are prevented from accessing staff backend endpoints or modifying records.
+      </div>
+      <div style="background:white; padding:12px; border-radius:8px; border:1px solid var(--border-light);">
+        <strong style="color:var(--text-primary); display:block; margin-bottom:4px;">⚡ Real-time Provisioning:</strong>
+        When faculty adds a student or uploads a semester marksheet Excel, credentials are instantaneously registered in the centralized IAM microservice.
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Modal 1: Test Student Authentication -->
+<div id="testAuthModal" class="modal-backdrop" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.4); backdrop-filter:blur(6px); z-index:1000; align-items:center; justify-content:center;">
+  <div style="background:#FFFFFF; border-radius:var(--border-radius-lg); width:100%; max-width:480px; padding:28px; box-shadow:var(--shadow-lg); border:1px solid var(--border-light); margin:16px;">
+    
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:18px;">
+      <div style="display:flex; align-items:center; gap:10px;">
+        <div style="width:36px; height:36px; border-radius:10px; background:rgba(0,122,255,0.1); color:var(--color-accent); display:flex; align-items:center; justify-content:center;">
+          <i data-lucide="key-round" style="width:20px; height:20px;"></i>
+        </div>
+        <div>
+          <h3 style="font-size:16px; font-weight:800; color:var(--text-primary); margin:0;">Test Student Login</h3>
+          <p style="font-size:12px; color:var(--text-muted); margin:2px 0 0 0;">Verify Roll Number &amp; DOB against IAM Microservice</p>
+        </div>
+      </div>
+      <button type="button" onclick="closeTestAuthModal()" style="background:none; border:none; font-size:22px; cursor:pointer; color:var(--text-muted);">&times;</button>
+    </div>
+
+    <form id="testAuthForm" onsubmit="runTestAuth(event)">
+      <div style="margin-bottom:14px;">
+        <label style="display:block; font-size:12px; font-weight:700; margin-bottom:5px; color:var(--text-primary);">Student Roll Number / Register ID</label>
+        <input type="text" id="testUsername" required placeholder="e.g. 951323243001"
+               class="form-input" style="width:100%; padding:10px 12px; border-radius:8px; border:1px solid var(--border-light); font-size:13px;">
+      </div>
+
+      <div style="margin-bottom:18px;">
+        <label style="display:block; font-size:12px; font-weight:700; margin-bottom:5px; color:var(--text-primary);">Password / Date of Birth (DOB)</label>
+        <input type="text" id="testPassword" required placeholder="e.g. 15-05-2005 or 15052005"
+               class="form-input" style="width:100%; padding:10px 12px; border-radius:8px; border:1px solid var(--border-light); font-size:13px;">
+        <span style="font-size:11px; color:var(--text-muted); margin-top:3px; display:block;">Supported formats: DD-MM-YYYY, DD/MM/YYYY, YYYY-MM-DD, or DDMMYYYY</span>
+      </div>
+
+      <!-- Test Result Box -->
+      <div id="testAuthResult" style="display:none; padding:12px; border-radius:8px; font-size:12px; margin-bottom:18px;"></div>
+
+      <div style="display:flex; justify-content:flex-end; gap:10px;">
+        <button type="button" onclick="closeTestAuthModal()" class="btn-apple" style="padding:10px 16px; border-radius:8px; border:1px solid var(--border-light); background:#F5F5F7; font-weight:600; cursor:pointer;">Close</button>
+        <button type="submit" id="testSubmitBtn" class="btn-apple btn-primary-apple" style="padding:10px 18px; border-radius:8px; background:var(--color-accent-gradient); color:white; font-weight:700; border:none; cursor:pointer;">
+          Verify with IAM &rarr;
+        </button>
+      </div>
+    </form>
+
+  </div>
+</div>
+
+<!-- Modal 2: Set Custom Password -->
+<div id="customPasswordModal" class="modal-backdrop" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.4); backdrop-filter:blur(6px); z-index:1000; align-items:center; justify-content:center;">
+  <div style="background:#FFFFFF; border-radius:var(--border-radius-lg); width:100%; max-width:440px; padding:28px; box-shadow:var(--shadow-lg); border:1px solid var(--border-light); margin:16px;">
+    
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:18px;">
+      <h3 style="font-size:16px; font-weight:800; color:var(--text-primary); margin:0;">Set Custom Password</h3>
+      <button type="button" onclick="closeCustomPasswordModal()" style="background:none; border:none; font-size:22px; cursor:pointer; color:var(--text-muted);">&times;</button>
+    </div>
+
+    <form action="{{ url_for('staff_iam_reset_password') }}" method="POST">
+      <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token', '') }}">
+      <input type="hidden" id="customPasswordStudentId" name="student_id">
+
+      <p style="font-size:13px; color:var(--text-secondary); margin-bottom:16px;">
+        Setting a custom temporary password for <strong id="customPasswordStudentName"></strong>.
+      </p>
+
+      <div style="margin-bottom:18px;">
+        <label style="display:block; font-size:12px; font-weight:700; margin-bottom:5px; color:var(--text-primary);">New Password</label>
+        <input type="text" name="new_password" required placeholder="Enter new password or DOB"
+               class="form-input" style="width:100%; padding:10px 12px; border-radius:8px; border:1px solid var(--border-light); font-size:13px;">
+      </div>
+
+      <div style="display:flex; justify-content:flex-end; gap:10px;">
+        <button type="button" onclick="closeCustomPasswordModal()" class="btn-apple" style="padding:10px 16px; border-radius:8px; border:1px solid var(--border-light); background:#F5F5F7; font-weight:600; cursor:pointer;">Cancel</button>
+        <button type="submit" class="btn-apple btn-primary-apple" style="padding:10px 18px; border-radius:8px; background:var(--color-accent-gradient); color:white; font-weight:700; border:none; cursor:pointer;">
+          Update Password
+        </button>
+      </div>
+    </form>
+
+  </div>
+</div>
+
+<!-- Modal 3: Provision Student Credential -->
+<div id="provisionModal" class="modal-backdrop" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.4); backdrop-filter:blur(6px); z-index:1000; align-items:center; justify-content:center;">
+  <div style="background:#FFFFFF; border-radius:var(--border-radius-lg); width:100%; max-width:520px; padding:28px; box-shadow:var(--shadow-lg); border:1px solid var(--border-light); margin:16px;">
+    
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:18px;">
+      <h3 style="font-size:16px; font-weight:800; color:var(--text-primary); margin:0;">Provision New Student Credential</h3>
+      <button type="button" onclick="closeProvisionModal()" style="background:none; border:none; font-size:22px; cursor:pointer; color:var(--text-muted);">&times;</button>
+    </div>
+
+    <form action="{{ url_for('staff_iam_add_credential') }}" method="POST">
+      <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token', '') }}">
+
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:14px;">
+        <div>
+          <label style="display:block; font-size:12px; font-weight:700; margin-bottom:5px; color:var(--text-primary);">Student Roll Number *</label>
+          <input type="text" name="student_id" required placeholder="e.g. 951323243010"
+                 class="form-input" style="width:100%; padding:10px 12px; border-radius:8px; border:1px solid var(--border-light); font-size:13px;">
+        </div>
+        <div>
+          <label style="display:block; font-size:12px; font-weight:700; margin-bottom:5px; color:var(--text-primary);">Full Name *</label>
+          <input type="text" name="name" required placeholder="e.g. Priya Ananthan"
+                 class="form-input" style="width:100%; padding:10px 12px; border-radius:8px; border:1px solid var(--border-light); font-size:13px;">
+        </div>
+      </div>
+
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:14px;">
+        <div>
+          <label style="display:block; font-size:12px; font-weight:700; margin-bottom:5px; color:var(--text-primary);">Date of Birth (DOB) *</label>
+          <input type="text" name="dob" required placeholder="DD-MM-YYYY or YYYY-MM-DD"
+                 class="form-input" style="width:100%; padding:10px 12px; border-radius:8px; border:1px solid var(--border-light); font-size:13px;">
+          <span style="font-size:10px; color:var(--text-muted);">Will be set as student's password</span>
+        </div>
+        <div>
+          <label style="display:block; font-size:12px; font-weight:700; margin-bottom:5px; color:var(--text-primary);">Email ID</label>
+          <input type="email" name="email" placeholder="e.g. priya.a@jacsi.edu.in"
+                 class="form-input" style="width:100%; padding:10px 12px; border-radius:8px; border:1px solid var(--border-light); font-size:13px;">
+        </div>
+      </div>
+
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:20px;">
+        <div>
+          <label style="display:block; font-size:12px; font-weight:700; margin-bottom:5px; color:var(--text-primary);">Department</label>
+          <select name="department" class="form-input" style="width:100%; padding:10px 12px; border-radius:8px; border:1px solid var(--border-light); font-size:13px;">
+            {% for d in departments %}
+              <option value="{{ d.name }}">{{ d.name }}</option>
+            {% endfor %}
+            <option value="Artificial Intelligence & Data Science">Artificial Intelligence &amp; Data Science</option>
+          </select>
+        </div>
+        <div>
+          <label style="display:block; font-size:12px; font-weight:700; margin-bottom:5px; color:var(--text-primary);">Academic Year</label>
+          <select name="year" class="form-input" style="width:100%; padding:10px 12px; border-radius:8px; border:1px solid var(--border-light); font-size:13px;">
+            <option value="I Year">I Year</option>
+            <option value="II Year">II Year</option>
+            <option value="III Year" selected>III Year</option>
+            <option value="IV Year">IV Year</option>
+          </select>
+        </div>
+      </div>
+
+      <div style="display:flex; justify-content:flex-end; gap:10px;">
+        <button type="button" onclick="closeProvisionModal()" class="btn-apple" style="padding:10px 16px; border-radius:8px; border:1px solid var(--border-light); background:#F5F5F7; font-weight:600; cursor:pointer;">Cancel</button>
+        <button type="submit" class="btn-apple btn-primary-apple" style="padding:10px 18px; border-radius:8px; background:var(--color-accent-gradient); color:white; font-weight:700; border:none; cursor:pointer;">
+          Provision in IAM &rarr;
+        </button>
+      </div>
+    </form>
+
+  </div>
+</div>
+
+<script>
+  // Filter Table
+  function filterIAMTable() {
+    const search = document.getElementById('iamSearchInput').value.toLowerCase();
+    const dept = document.getElementById('iamDeptFilter').value;
+    const status = document.getElementById('iamStatusFilter').value;
+    const rows = document.querySelectorAll('.iam-row');
+
+    rows.forEach(r => {
+      const text = r.innerText.toLowerCase();
+      const rDept = r.getAttribute('data-dept') || '';
+      const rStatus = r.getAttribute('data-status') || '';
+
+      const matchSearch = !search || text.includes(search);
+      const matchDept = !dept || rDept === dept;
+      const matchStatus = !status || rStatus === status;
+
+      r.style.display = (matchSearch && matchDept && matchStatus) ? '' : 'none';
+    });
+  }
+
+  // Modals Management
+  function openTestAuthModal() {
+    document.getElementById('testAuthResult').style.display = 'none';
+    document.getElementById('testAuthModal').style.display = 'flex';
+  }
+  function closeTestAuthModal() {
+    document.getElementById('testAuthModal').style.display = 'none';
+  }
+
+  function prefillTestAuth(username, password) {
+    document.getElementById('testUsername').value = username;
+    document.getElementById('testPassword').value = password;
+    openTestAuthModal();
+  }
+
+  function openCustomPasswordModal(studentId, name) {
+    document.getElementById('customPasswordStudentId').value = studentId;
+    document.getElementById('customPasswordStudentName').innerText = name;
+    document.getElementById('customPasswordModal').style.display = 'flex';
+  }
+  function closeCustomPasswordModal() {
+    document.getElementById('customPasswordModal').style.display = 'none';
+  }
+
+  function openProvisionModal() {
+    document.getElementById('provisionModal').style.display = 'flex';
+  }
+  function closeProvisionModal() {
+    document.getElementById('provisionModal').style.display = 'none';
+  }
+
+  // Run Asynchronous Test Authentication
+  async function runTestAuth(e) {
+    e.preventDefault();
+    const btn = document.getElementById('testSubmitBtn');
+    const resultBox = document.getElementById('testAuthResult');
+    const u = document.getElementById('testUsername').value.trim();
+    const p = document.getElementById('testPassword').value.trim();
+    const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+
+    btn.disabled = true;
+    btn.innerText = 'Verifying...';
+    resultBox.style.display = 'none';
+
+    try {
+      const res = await fetch('/api/staff/iam/test-auth', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRF-Token': csrfToken
+        },
+        body: JSON.stringify({ username: u, password: p, role: 'student' })
+      });
+
+      const data = await res.json();
+      resultBox.style.display = 'block';
+
+      if (data.authenticated) {
+        resultBox.style.background = 'rgba(52,199,89,0.12)';
+        resultBox.style.color = '#15803D';
+        resultBox.style.border = '1px solid rgba(52,199,89,0.25)';
+        resultBox.innerHTML = `
+          <div style="font-weight:700; margin-bottom:4px;">✓ Authentication Succeeded!</div>
+          <div>${data.message}</div>
+          <div style="margin-top:4px; font-size:11px; opacity:0.85;">IAM User: ${data.user.name} (${data.user.email}) | Role: ${data.user.role}</div>
+        `;
+      } else {
+        resultBox.style.background = 'rgba(239,68,68,0.12)';
+        resultBox.style.color = '#B91C1C';
+        resultBox.style.border = '1px solid rgba(239,68,68,0.25)';
+        resultBox.innerHTML = `
+          <div style="font-weight:700; margin-bottom:4px;">✗ Authentication Failed</div>
+          <div>${data.message || 'Credentials rejected by IAM service.'}</div>
+        `;
+      }
+    } catch (err) {
+      resultBox.style.display = 'block';
+      resultBox.style.background = 'rgba(239,68,68,0.12)';
+      resultBox.style.color = '#B91C1C';
+      resultBox.style.border = '1px solid rgba(239,68,68,0.25)';
+      resultBox.innerText = 'Could not contact IAM service: ' + err.message;
+    } finally {
+      btn.disabled = false;
+      btn.innerText = 'Verify with IAM →';
+    }
+  }
+
+  // Close modals when clicking backdrop
+  window.onclick = function(e) {
+    ['testAuthModal', 'customPasswordModal', 'provisionModal'].forEach(id => {
+      const m = document.getElementById(id);
+      if (e.target === m) m.style.display = 'none';
+    });
+  };
+</script>
+{% endblock %}

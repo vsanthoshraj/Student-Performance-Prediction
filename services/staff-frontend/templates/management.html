@@ -1,0 +1,573 @@
+{% extends "base.html" %}
+
+{% block title %}Master Data Management — Staff Portal{% endblock %}
+{% block header_title %}Master Data Management (Staff DB){% endblock %}
+
+{% block content %}
+<div class="page-intro" style="margin-bottom:24px;">
+  <div>
+    <h2 style="font-size:22px; font-weight:800; margin:0 0 6px 0; color:var(--text-primary);">
+      <i data-lucide="database" style="color:var(--color-accent); vertical-align:middle;"></i> Master Data Configuration
+    </h2>
+    <p class="card-subtext" style="margin:0;">Add, update, and manage faculty staff, academic departments, and graduation batches in <strong>staff_db</strong>.</p>
+  </div>
+  <div style="display:flex; align-items:center; gap:10px;">
+    <span class="badge-status badge-good"><span class="dot"></span> Staff DB Synced</span>
+    <a href="{{ url_for('students') }}" class="btn-apple btn-secondary-apple btn-sm">
+      <i data-lucide="users"></i> Student Directory
+    </a>
+  </div>
+</div>
+
+<div class="management-grid">
+  <!-- 1. Faculty Staff Section -->
+  <section class="card-apple">
+    <div class="section-heading">
+      <div>
+        <h3 class="card-title"><i data-lucide="user-plus"></i> Add Faculty Member</h3>
+        <p class="card-subtext">Create academic advisors and department faculty.</p>
+      </div>
+    </div>
+    <form action="{{ url_for('management_add_staff') }}" method="POST" class="management-form">
+      <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token', '') }}">
+      <div class="form-row-2">
+        <div class="form-group">
+          <label class="form-label" for="staff-name">Faculty Name *</label>
+          <input id="staff-name" class="form-input" name="name" placeholder="e.g. Dr. K. Ramanathan" maxlength="100" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="staff-designation">Designation *</label>
+          <input id="staff-designation" class="form-input" name="designation" placeholder="e.g. Associate Professor" maxlength="100" required>
+        </div>
+      </div>
+      <div class="form-row-2">
+        <div class="form-group">
+          <label class="form-label" for="staff-department">Department *</label>
+          <select id="staff-department" class="form-input" name="department" required>
+            {% if departments %}
+              {% for d in departments %}
+                <option value="{{ d.name }}">{{ d.name }} ({{ d.code }})</option>
+              {% endfor %}
+            {% else %}
+              <option value="Artificial Intelligence & Data Science">Artificial Intelligence & Data Science</option>
+              <option value="Computer Science & Engineering">Computer Science & Engineering</option>
+              <option value="Electronics & Communication">Electronics & Communication</option>
+            {% endif %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="staff-email">Email Address *</label>
+          <input id="staff-email" class="form-input" name="email" type="email" placeholder="faculty@jacsi.edu.in" maxlength="100" required>
+        </div>
+      </div>
+      <div class="form-row-2">
+        <div class="form-group">
+          <label class="form-label" for="staff-phone">Phone Number</label>
+          <input id="staff-phone" class="form-input" name="phone" placeholder="+91 XXXXX XXXXX" maxlength="30">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="staff-role">Academic Role</label>
+          <select id="staff-role" class="form-input" name="role">
+            <option value="Faculty Advisor">Faculty Advisor</option>
+            <option value="HOD">Head of Department (HOD)</option>
+            <option value="Assistant Professor">Assistant Professor</option>
+            <option value="Associate Professor">Associate Professor</option>
+            <option value="Professor">Professor</option>
+          </select>
+        </div>
+      </div>
+      <button class="btn-apple btn-primary-apple" type="submit"><i data-lucide="save"></i> Save Faculty Member</button>
+    </form>
+
+    <div class="table-responsive" style="margin-top:20px;">
+      <table class="table-apple table-compact">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Designation</th>
+            <th>Department</th>
+            <th>Email</th>
+            <th style="text-align:right;">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for st in staffs %}
+          <tr>
+            <td style="font-weight:600; white-space:nowrap;">{{ st.name }}</td>
+            <td><span class="badge-status" style="background:#F1F5F9; font-size:11px; padding:2px 7px; border-radius:6px; white-space:nowrap;">{{ st.designation }}</span></td>
+            <td style="font-size:12px;">{{ st.department }}</td>
+            <td class="table-truncate" style="font-size:12px; color:var(--text-secondary);" title="{{ st.email }}">{{ st.email }}</td>
+            <td style="text-align:right; white-space:nowrap;">
+              <button type="button" class="btn-apple btn-secondary-apple btn-sm edit-staff-btn"
+                      data-id="{{ st.id }}"
+                      data-name="{{ st.name }}"
+                      data-designation="{{ st.designation }}"
+                      data-department="{{ st.department }}"
+                      data-email="{{ st.email }}"
+                      data-phone="{{ st.phone or '' }}"
+                      data-role="{{ st.role or 'Faculty Advisor' }}"
+                      title="Edit faculty member">
+                <i data-lucide="edit-3"></i> Edit
+              </button>
+              <form action="{{ url_for('management_delete_staff', staff_id=st.id) }}" method="POST"
+                    onsubmit="return confirm('Permanently delete faculty record for {{ st.name }}?');"
+                    style="display:inline; margin-left:4px;">
+                <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token', '') }}">
+                <button class="btn-apple btn-danger-apple btn-sm" type="submit" title="Delete faculty">
+                  <i data-lucide="trash-2"></i> Delete
+                </button>
+              </form>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="5" style="text-align:center; padding:24px; color:var(--text-muted);">No staff records registered yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 2. Academic Departments Section -->
+  <section class="card-apple">
+    <div class="section-heading">
+      <div>
+        <h3 class="card-title"><i data-lucide="building-2"></i> Add Class / Department</h3>
+        <p class="card-subtext">Used in student onboarding & filter dropdowns.</p>
+      </div>
+    </div>
+    <form action="{{ url_for('management_add_department') }}" method="POST" class="management-form">
+      <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token', '') }}">
+      <div class="form-row-3">
+        <div class="form-group">
+          <label class="form-label" for="department-name">Department Name *</label>
+          <input id="department-name" class="form-input" name="name" placeholder="e.g. Artificial Intelligence & Data Science" maxlength="100" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="department-code">Short Code *</label>
+          <input id="department-code" class="form-input" name="code" placeholder="e.g. AI & DS" maxlength="20" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="department-hod">Head of Department (HOD) *</label>
+          <input id="department-hod" class="form-input" name="hod" placeholder="e.g. Dr. A. Suresh" maxlength="100" required>
+        </div>
+      </div>
+      <button class="btn-apple btn-primary-apple" type="submit"><i data-lucide="save"></i> Save Department</button>
+    </form>
+
+    <div class="table-responsive" style="margin-top:20px;">
+      <table class="table-apple table-compact">
+        <thead>
+          <tr>
+            <th>Code</th>
+            <th>Department Name</th>
+            <th>HOD</th>
+            <th style="text-align:right;">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for dp in departments %}
+          <tr>
+            <td style="font-weight:700; color:var(--color-accent); white-space:nowrap;">{{ dp.code }}</td>
+            <td style="font-weight:600;">{{ dp.name }}</td>
+            <td>{{ dp.hod }}</td>
+            <td style="text-align:right; white-space:nowrap;">
+              <button type="button" class="btn-apple btn-secondary-apple btn-sm edit-dept-btn"
+                      data-id="{{ dp.id }}"
+                      data-name="{{ dp.name }}"
+                      data-code="{{ dp.code }}"
+                      data-hod="{{ dp.hod }}"
+                      title="Edit department">
+                <i data-lucide="edit-3"></i> Edit
+              </button>
+              <form action="{{ url_for('management_delete_department', dept_id=dp.id) }}" method="POST"
+                    onsubmit="return confirm('Delete department {{ dp.name }} ({{ dp.code }})?');"
+                    style="display:inline; margin-left:4px;">
+                <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token', '') }}">
+                <button class="btn-apple btn-danger-apple btn-sm" type="submit" title="Delete department">
+                  <i data-lucide="trash-2"></i> Delete
+                </button>
+              </form>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4" style="text-align:center; padding:24px; color:var(--text-muted);">No departments registered yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 3. Academic Batches Section -->
+  <section class="card-apple">
+    <div class="section-heading">
+      <div>
+        <h3 class="card-title"><i data-lucide="calendar-plus"></i> Add Academic Year Batch</h3>
+        <p class="card-subtext">Used in student cohort tracking & batch sorting.</p>
+      </div>
+    </div>
+    <form action="{{ url_for('management_add_year') }}" method="POST" class="management-form">
+      <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token', '') }}">
+      <div class="form-row-2">
+        <div class="form-group">
+          <label class="form-label" for="year-name">Academic Year / Label *</label>
+          <input id="year-name" class="form-input" name="year_name" maxlength="100" placeholder="e.g. 2026–2027 (I Year)" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="batch-name">Graduation Batch *</label>
+          <input id="batch-name" class="form-input" name="batch" maxlength="50" placeholder="e.g. 2026–2030" required>
+        </div>
+      </div>
+      <button class="btn-apple btn-primary-apple" type="submit"><i data-lucide="save"></i> Save Academic Batch</button>
+    </form>
+
+    <div class="table-responsive" style="margin-top:20px;">
+      <table class="table-apple table-compact">
+        <thead>
+          <tr>
+            <th>Academic Year</th>
+            <th>Batch Cohort</th>
+            <th style="text-align:right;">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for yr in years %}
+          <tr>
+            <td style="font-weight:600;">{{ yr.year_name }}</td>
+            <td><span class="badge-status badge-good" style="font-size:12px; padding:2px 8px; border-radius:6px;">{{ yr.batch }}</span></td>
+            <td style="text-align:right; white-space:nowrap;">
+              <button type="button" class="btn-apple btn-secondary-apple btn-sm edit-year-btn"
+                      data-id="{{ yr.id }}"
+                      data-year-name="{{ yr.year_name }}"
+                      data-batch="{{ yr.batch }}"
+                      title="Edit academic batch">
+                <i data-lucide="edit-3"></i> Edit
+              </button>
+              <form action="{{ url_for('management_delete_year', year_id=yr.id) }}" method="POST"
+                    onsubmit="return confirm('Delete academic batch {{ yr.batch }}?');"
+                    style="display:inline; margin-left:4px;">
+                <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token', '') }}">
+                <button class="btn-apple btn-danger-apple btn-sm" type="submit" title="Delete batch">
+                  <i data-lucide="trash-2"></i> Delete
+                </button>
+              </form>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="3" style="text-align:center; padding:24px; color:var(--text-muted);">No academic year batches registered yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<!-- Edit Staff Modal Dialog -->
+<div id="editStaffModal" class="modal-backdrop hidden">
+  <div class="modal-dialog">
+    <div class="modal-header">
+      <h3 class="modal-title">
+        <i data-lucide="user-check" style="color:var(--color-accent);"></i>
+        <span>Edit Faculty Staff Member</span>
+      </h3>
+      <button type="button" class="modal-close-btn" id="closeEditStaffModal">&times;</button>
+    </div>
+
+    <form action="" method="POST" id="editStaffForm">
+      <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token', '') }}">
+      <input type="hidden" id="edit_staff_id" name="staff_id">
+
+      <div class="form-row-2">
+        <div class="form-group">
+          <label class="form-label" for="edit_staff_name">Faculty Name *</label>
+          <input id="edit_staff_name" name="name" class="form-input" maxlength="100" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="edit_staff_designation">Designation *</label>
+          <input id="edit_staff_designation" name="designation" class="form-input" maxlength="100" required>
+        </div>
+      </div>
+
+      <div class="form-row-2">
+        <div class="form-group">
+          <label class="form-label" for="edit_staff_department">Department *</label>
+          <select id="edit_staff_department" name="department" class="form-input" required>
+            {% if departments %}
+              {% for d in departments %}
+                <option value="{{ d.name }}">{{ d.name }} ({{ d.code }})</option>
+              {% endfor %}
+            {% else %}
+              <option value="Artificial Intelligence & Data Science">Artificial Intelligence & Data Science</option>
+              <option value="Computer Science & Engineering">Computer Science & Engineering</option>
+              <option value="Electronics & Communication">Electronics & Communication</option>
+            {% endif %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="edit_staff_email">Email Address *</label>
+          <input id="edit_staff_email" name="email" type="email" class="form-input" maxlength="100" required>
+        </div>
+      </div>
+
+      <div class="form-row-2">
+        <div class="form-group">
+          <label class="form-label" for="edit_staff_phone">Phone Number</label>
+          <input id="edit_staff_phone" name="phone" class="form-input" maxlength="30">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="edit_staff_role">Academic Role</label>
+          <select id="edit_staff_role" name="role" class="form-input">
+            <option value="Faculty Advisor">Faculty Advisor</option>
+            <option value="HOD">Head of Department (HOD)</option>
+            <option value="Assistant Professor">Assistant Professor</option>
+            <option value="Associate Professor">Associate Professor</option>
+            <option value="Professor">Professor</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn-apple btn-secondary-apple" id="cancelEditStaffBtn">Cancel</button>
+        <button type="submit" class="btn-apple btn-primary-apple">
+          <i data-lucide="save"></i> Update Faculty Member
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Edit Department Modal Dialog -->
+<div id="editDeptModal" class="modal-backdrop hidden">
+  <div class="modal-dialog">
+    <div class="modal-header">
+      <h3 class="modal-title">
+        <i data-lucide="building-2" style="color:var(--color-accent);"></i>
+        <span>Edit Academic Department</span>
+      </h3>
+      <button type="button" class="modal-close-btn" id="closeEditDeptModal">&times;</button>
+    </div>
+
+    <form action="" method="POST" id="editDeptForm">
+      <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token', '') }}">
+      <input type="hidden" id="edit_dept_id" name="dept_id">
+
+      <div class="form-row-2">
+        <div class="form-group">
+          <label class="form-label" for="edit_dept_name">Department Name *</label>
+          <input id="edit_dept_name" name="name" class="form-input" maxlength="100" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="edit_dept_code">Short Code *</label>
+          <input id="edit_dept_code" name="code" class="form-input" maxlength="20" required>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="edit_dept_hod">Head of Department (HOD) *</label>
+        <input id="edit_dept_hod" name="hod" class="form-input" maxlength="100" required>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn-apple btn-secondary-apple" id="cancelEditDeptBtn">Cancel</button>
+        <button type="submit" class="btn-apple btn-primary-apple">
+          <i data-lucide="save"></i> Update Department
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Edit Academic Year Batch Modal Dialog -->
+<div id="editYearModal" class="modal-backdrop hidden">
+  <div class="modal-dialog">
+    <div class="modal-header">
+      <h3 class="modal-title">
+        <i data-lucide="calendar" style="color:var(--color-accent);"></i>
+        <span>Edit Academic Year Batch</span>
+      </h3>
+      <button type="button" class="modal-close-btn" id="closeEditYearModal">&times;</button>
+    </div>
+
+    <form action="" method="POST" id="editYearForm">
+      <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token', '') }}">
+      <input type="hidden" id="edit_year_id" name="year_id">
+
+      <div class="form-row-2">
+        <div class="form-group">
+          <label class="form-label" for="edit_year_name">Academic Year / Label *</label>
+          <input id="edit_year_name" name="year_name" class="form-input" maxlength="100" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="edit_year_batch">Graduation Batch *</label>
+          <input id="edit_year_batch" name="batch" class="form-input" maxlength="50" required>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn-apple btn-secondary-apple" id="cancelEditYearBtn">Cancel</button>
+        <button type="submit" class="btn-apple btn-primary-apple">
+          <i data-lucide="save"></i> Update Batch
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  // --- Staff Modal ---
+  const staffModal = document.getElementById('editStaffModal');
+  const closeStaffModalBtn = document.getElementById('closeEditStaffModal');
+  const cancelStaffModalBtn = document.getElementById('cancelEditStaffBtn');
+  const editStaffForm = document.getElementById('editStaffForm');
+
+  function openStaffModal(btn) {
+    const sId = btn.getAttribute('data-id');
+    const name = btn.getAttribute('data-name');
+    const desig = btn.getAttribute('data-designation');
+    const dept = btn.getAttribute('data-department');
+    const email = btn.getAttribute('data-email');
+    const phone = btn.getAttribute('data-phone') || '';
+    const role = btn.getAttribute('data-role') || 'Faculty Advisor';
+
+    document.getElementById('edit_staff_id').value = sId;
+    document.getElementById('edit_staff_name').value = name;
+    document.getElementById('edit_staff_designation').value = desig;
+    document.getElementById('edit_staff_email').value = email;
+    document.getElementById('edit_staff_phone').value = phone;
+
+    // Set Form Action
+    editStaffForm.action = `/management/staff/update/${sId}`;
+
+    // Select Department
+    const deptSelect = document.getElementById('edit_staff_department');
+    let deptMatched = false;
+    for (let opt of deptSelect.options) {
+      if (opt.value === dept || opt.text.includes(dept)) {
+        opt.selected = true;
+        deptMatched = true;
+        break;
+      }
+    }
+    if (!deptMatched && dept) {
+      const newOpt = new Option(dept, dept, true, true);
+      deptSelect.add(newOpt);
+    }
+
+    // Select Role
+    const roleSelect = document.getElementById('edit_staff_role');
+    for (let opt of roleSelect.options) {
+      if (opt.value === role) {
+        opt.selected = true;
+        break;
+      }
+    }
+
+    staffModal.classList.remove('hidden');
+  }
+
+  function closeStaffModal() {
+    staffModal.classList.add('hidden');
+  }
+
+  document.querySelectorAll('.edit-staff-btn').forEach(btn => {
+    btn.addEventListener('click', function () {
+      openStaffModal(this);
+    });
+  });
+
+  if (closeStaffModalBtn) closeStaffModalBtn.addEventListener('click', closeStaffModal);
+  if (cancelStaffModalBtn) cancelStaffModalBtn.addEventListener('click', closeStaffModal);
+
+  staffModal.addEventListener('click', function (e) {
+    if (e.target === staffModal) closeStaffModal();
+  });
+
+  // --- Department Modal ---
+  const deptModal = document.getElementById('editDeptModal');
+  const closeDeptModalBtn = document.getElementById('closeEditDeptModal');
+  const cancelDeptModalBtn = document.getElementById('cancelEditDeptBtn');
+  const editDeptForm = document.getElementById('editDeptForm');
+
+  function openDeptModal(btn) {
+    const dId = btn.getAttribute('data-id');
+    const name = btn.getAttribute('data-name');
+    const code = btn.getAttribute('data-code');
+    const hod = btn.getAttribute('data-hod');
+
+    document.getElementById('edit_dept_id').value = dId;
+    document.getElementById('edit_dept_name').value = name;
+    document.getElementById('edit_dept_code').value = code;
+    document.getElementById('edit_dept_hod').value = hod;
+
+    editDeptForm.action = `/management/department/update/${dId}`;
+    deptModal.classList.remove('hidden');
+  }
+
+  function closeDeptModal() {
+    deptModal.classList.add('hidden');
+  }
+
+  document.querySelectorAll('.edit-dept-btn').forEach(btn => {
+    btn.addEventListener('click', function () {
+      openDeptModal(this);
+    });
+  });
+
+  if (closeDeptModalBtn) closeDeptModalBtn.addEventListener('click', closeDeptModal);
+  if (cancelDeptModalBtn) cancelDeptModalBtn.addEventListener('click', closeDeptModal);
+
+  deptModal.addEventListener('click', function (e) {
+    if (e.target === deptModal) closeDeptModal();
+  });
+
+  // --- Academic Year Batch Modal ---
+  const yearModal = document.getElementById('editYearModal');
+  const closeYearModalBtn = document.getElementById('closeEditYearModal');
+  const cancelYearModalBtn = document.getElementById('cancelEditYearBtn');
+  const editYearForm = document.getElementById('editYearForm');
+
+  function openYearModal(btn) {
+    const yId = btn.getAttribute('data-id');
+    const yearName = btn.getAttribute('data-year-name');
+    const batch = btn.getAttribute('data-batch');
+
+    document.getElementById('edit_year_id').value = yId;
+    document.getElementById('edit_year_name').value = yearName;
+    document.getElementById('edit_year_batch').value = batch;
+
+    editYearForm.action = `/management/year/update/${yId}`;
+    yearModal.classList.remove('hidden');
+  }
+
+  function closeYearModal() {
+    yearModal.classList.add('hidden');
+  }
+
+  document.querySelectorAll('.edit-year-btn').forEach(btn => {
+    btn.addEventListener('click', function () {
+      openYearModal(this);
+    });
+  });
+
+  if (closeYearModalBtn) closeYearModalBtn.addEventListener('click', closeYearModal);
+  if (cancelYearModalBtn) cancelYearModalBtn.addEventListener('click', closeYearModal);
+
+  yearModal.addEventListener('click', function (e) {
+    if (e.target === yearModal) closeYearModal();
+  });
+
+  // Global Keydown (Escape)
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+      if (!staffModal.classList.contains('hidden')) closeStaffModal();
+      if (!deptModal.classList.contains('hidden')) closeDeptModal();
+      if (!yearModal.classList.contains('hidden')) closeYearModal();
+    }
+  });
+
+  if (window.lucide) {
+    window.lucide.createIcons();
+  }
+});
+</script>
+{% endblock %}

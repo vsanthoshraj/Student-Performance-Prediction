@@ -1,0 +1,257 @@
+{% extends "base.html" %}
+
+{% block title %}Email Alerts — JACSI Staff Portal{% endblock %}
+{% block header_title %}Student Risk Advisory &amp; Email Notifications{% endblock %}
+
+{% block content %}
+<div class="card-apple" style="margin-bottom:24px;">
+  <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:16px;">
+    <div>
+      <div style="display:flex; align-items:center; gap:10px; margin-bottom:4px;">
+        <h3 class="card-title" style="font-size:18px; margin:0;"><i data-lucide="mail" style="color:var(--color-accent);"></i> Automated Advisory Notifications</h3>
+        <span style="font-size:11px; font-weight:700; background:rgba(52, 199, 89, 0.12); color:#248A3D; border:1px solid rgba(52, 199, 89, 0.3); border-radius:20px; padding:2px 8px; display:inline-flex; align-items:center; gap:4px;">
+          <span style="width:6px; height:6px; border-radius:50%; background:#34C759; display:inline-block;"></span> Auto-Dispatch: Active
+        </span>
+      </div>
+      <p style="font-size:13px; color:var(--text-secondary); margin:0;">
+        Students evaluated as <strong>At Risk</strong> or <strong>Early Warning</strong> receive tailored advisory emails. Configure SMTP and alert templates in <a href="{{ url_for('settings') }}" style="color:var(--color-accent); font-weight:600; text-decoration:none;">Settings &rarr;</a>
+      </p>
+    </div>
+    <div style="display:flex; align-items:center; gap:12px;">
+      <span id="alerts-count-badge" class="badge-status badge-warning">{{ students|length }} requiring notice</span>
+      <button onclick="sendBulkAlerts(this)" class="btn-apple btn-primary-apple">
+        <i data-lucide="send"></i> Dispatch All Pending Alerts
+      </button>
+    </div>
+  </div>
+</div>
+
+<div class="card-apple">
+  <!-- Search & Filter Controls -->
+  <div class="filter-toolbar" style="margin-bottom:18px;">
+    <div class="filter-group" style="flex:2; min-width:220px;">
+      <label for="alert-search"><i data-lucide="search" style="width:14px; height:14px; vertical-align:middle;"></i> Search:</label>
+      <input type="text" id="alert-search" class="form-input" placeholder="Search ID, name, email...">
+    </div>
+    <div class="filter-group">
+      <label for="alert-status"><i data-lucide="shield-alert" style="width:14px; height:14px; vertical-align:middle;"></i> Status:</label>
+      <select id="alert-status" class="form-input">
+        <option value="ALL">All At-Risk &amp; Warning</option>
+        <option value="At Risk">Critical At-Risk Only</option>
+        <option value="Warning">Early Warning Only</option>
+      </select>
+    </div>
+    <button type="button" id="alert-reset-btn" class="btn-apple btn-secondary-apple btn-sm">
+      <i data-lucide="rotate-ccw"></i> Reset
+    </button>
+  </div>
+
+  <div class="table-responsive">
+    <table class="table-apple" id="alertsTable">
+      <thead>
+        <tr>
+          <th class="alert-sort-th" data-col="id" style="cursor:pointer;">Student ID <span class="sort-ind">▲</span></th>
+          <th class="alert-sort-th" data-col="name" style="cursor:pointer;">Student Name <span class="sort-ind">⇅</span></th>
+          <th>Email Address</th>
+          <th class="alert-sort-th" data-col="status" style="cursor:pointer; text-align:center;">Standing <span class="sort-ind">⇅</span></th>
+          <th style="text-align:right;">Action</th>
+        </tr>
+      </thead>
+      <tbody id="alertsTbody">
+        {% for s in students %}
+        <tr class="alert-row"
+            data-id="{{ s.get('Student ID', '')|lower }}"
+            data-name="{{ s.get('Name', '')|lower }}"
+            data-email="{{ s.get('Email', '')|lower }}"
+            data-status="{{ s.get('Status', '')|lower }}">
+          <td style="font-weight:700; color:var(--color-accent); font-family:monospace;">{{ s.get('Student ID') }}</td>
+          <td style="font-weight:600; color:var(--text-primary);">{{ s.get('Name') }}</td>
+          <td style="color:var(--text-secondary); font-size:13px;">{{ s.get('Email') }}</td>
+          <td style="text-align:center;">
+            <span class="badge-status badge-{{ 'warning' if s.get('Status') == 'Warning' else 'risk' }}">
+              <span class="dot"></span> {{ s.get('Status') }}
+            </span>
+          </td>
+          <td style="text-align:right;">
+            <button onclick="sendSingleAlert('{{ s.get('Student ID') }}', this)" class="btn-apple btn-secondary-apple btn-sm">
+              <i data-lucide="mail"></i> Send Advisory &rarr;
+            </button>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="5" style="text-align:center; padding:36px; color:var(--text-muted);">
+            <i data-lucide="check-circle" style="width:36px; height:36px; color:var(--color-good); margin-bottom:8px; display:inline-block;"></i>
+            <p style="font-weight:600; font-size:15px; margin-bottom:4px; color:var(--text-primary);">All Students in Good Standing</p>
+            <p style="font-size:13px; margin:0;">No students currently require risk email alerts.</p>
+          </td>
+        </tr>
+        {% endfor %}
+        <tr id="alert-no-match" class="hidden">
+          <td colspan="5" style="text-align:center; padding:32px; color:var(--text-muted);">
+            <p style="font-size:14px; margin:0;">No students match the search filter.</p>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+const getCsrfToken = () => document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+
+async function sendSingleAlert(studentId, btn) {
+  const origText = btn ? btn.innerHTML : '';
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i data-lucide="loader" class="spin"></i> Sending...';
+    if (window.lucide) lucide.createIcons();
+  }
+  try {
+    const res = await fetch('/api/send-email', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRF-Token': getCsrfToken()
+      },
+      body: JSON.stringify({ student_id: studentId })
+    });
+    const data = await res.json();
+    alert(data.message || (data.success ? 'Alert email dispatched successfully!' : 'Failed to send alert.'));
+  } catch(e) {
+    alert('Error sending alert: ' + e);
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = origText;
+      if (window.lucide) lucide.createIcons();
+    }
+  }
+}
+
+async function sendBulkAlerts(btn) {
+  if (!confirm('Are you sure you want to dispatch advisory emails to all Warning and At-Risk students?')) return;
+  const origText = btn ? btn.innerHTML : '';
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i data-lucide="loader" class="spin"></i> Dispatching Batch...';
+    if (window.lucide) lucide.createIcons();
+  }
+  try {
+    const res = await fetch('/api/send-bulk-emails', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRF-Token': getCsrfToken()
+      },
+      body: JSON.stringify({})
+    });
+    const data = await res.json();
+    alert(data.message || (data.success ? 'All batch alerts dispatched successfully!' : 'Bulk dispatch completed with errors.'));
+  } catch(e) {
+    alert('Error during bulk dispatch: ' + e);
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = origText;
+      if (window.lucide) lucide.createIcons();
+    }
+  }
+}
+
+document.addEventListener('DOMContentLoaded', function () {
+  const searchInput = document.getElementById('alert-search');
+  const statusFilter = document.getElementById('alert-status');
+  const resetBtn = document.getElementById('alert-reset-btn');
+  const countBadge = document.getElementById('alerts-count-badge');
+  const tbody = document.getElementById('alertsTbody');
+  const rows = Array.from(tbody.querySelectorAll('.alert-row'));
+  const noMatchRow = document.getElementById('alert-no-match');
+
+  let sortCol = 'id';
+  let sortAsc = true;
+
+  function filterAndSortAlerts() {
+    const q = (searchInput ? searchInput.value : '').toLowerCase().trim();
+    const st = (statusFilter ? statusFilter.value : 'ALL').toLowerCase();
+
+    let visible = [];
+    rows.forEach(r => {
+      const id = r.getAttribute('data-id') || '';
+      const name = r.getAttribute('data-name') || '';
+      const email = r.getAttribute('data-email') || '';
+      const status = r.getAttribute('data-status') || '';
+
+      const matchQ = !q || id.includes(q) || name.includes(q) || email.includes(q);
+      const matchSt = (st === 'all') || status.includes(st) || st.includes(status);
+
+      if (matchQ && matchSt) {
+        r.style.display = '';
+        visible.push(r);
+      } else {
+        r.style.display = 'none';
+      }
+    });
+
+    visible.sort((a, b) => {
+      const valA = (a.getAttribute(`data-${sortCol}`) || '').toLowerCase();
+      const valB = (b.getAttribute(`data-${sortCol}`) || '').toLowerCase();
+      return sortAsc ? valA.localeCompare(valB) : valB.localeCompare(valA);
+    });
+
+    visible.forEach(r => tbody.appendChild(r));
+
+    if (countBadge) {
+      countBadge.textContent = `${visible.length} of ${rows.length} requiring notice`;
+    }
+
+    if (noMatchRow) {
+      if (visible.length === 0 && rows.length > 0) {
+        noMatchRow.classList.remove('hidden');
+        tbody.appendChild(noMatchRow);
+      } else {
+        noMatchRow.classList.add('hidden');
+      }
+    }
+
+    document.querySelectorAll('.alert-sort-th').forEach(th => {
+      const col = th.getAttribute('data-col');
+      const ind = th.querySelector('.sort-ind');
+      if (col === sortCol) {
+        th.style.color = 'var(--color-accent)';
+        if (ind) ind.textContent = sortAsc ? '▲' : '▼';
+      } else {
+        th.style.color = '';
+        if (ind) ind.textContent = '⇅';
+      }
+    });
+  }
+
+  if (searchInput) searchInput.addEventListener('input', filterAndSortAlerts);
+  if (statusFilter) statusFilter.addEventListener('change', filterAndSortAlerts);
+
+  if (resetBtn) {
+    resetBtn.addEventListener('click', () => {
+      if (searchInput) searchInput.value = '';
+      if (statusFilter) statusFilter.value = 'ALL';
+      sortCol = 'id';
+      sortAsc = true;
+      filterAndSortAlerts();
+    });
+  }
+
+  document.querySelectorAll('.alert-sort-th').forEach(th => {
+    th.addEventListener('click', function () {
+      const col = this.getAttribute('data-col');
+      if (sortCol === col) {
+        sortAsc = !sortAsc;
+      } else {
+        sortCol = col;
+        sortAsc = true;
+      }
+      filterAndSortAlerts();
+    });
+  });
+});
+</script>
+{% endblock %}

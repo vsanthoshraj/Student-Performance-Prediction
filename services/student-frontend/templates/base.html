@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}EduSense Student Portal — Academic Records{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  {% block head_scripts %}{% endblock %}
+  <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body>
+
+  <!-- Top Navigation Header -->
+  <header class="top-nav">
+    <div class="brand-badge">
+      <div class="brand-icon">✦</div>
+      <div>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <h1 style="font-size:16px; font-weight:800; color:var(--text-primary); margin:0;">EduSense</h1>
+          <span style="background:rgba(52,199,89,0.15); color:var(--color-pass); font-size:10px; font-weight:800; padding:2px 8px; border-radius:6px; letter-spacing:0.04em;">STUDENT PORTAL</span>
+        </div>
+        <p style="font-size:11px; color:var(--text-secondary); margin:2px 0 0;">Identity Profile &amp; Academic Records</p>
+      </div>
+    </div>
+
+    <div style="display:flex; align-items:center; gap:16px;">
+      <a href="/login" style="font-size:12px; font-weight:700; color:var(--text-secondary); text-decoration:none; display:flex; align-items:center; gap:6px; padding:6px 12px; border:1px solid var(--border-light); border-radius:10px; background:white; transition:all 0.2s;">
+        <i data-lucide="shield" style="width:14px; height:14px; color:var(--color-accent);"></i> Staff Portal &nearr;
+      </a>
+      <span style="font-size:13px; color:var(--text-secondary);">
+        Welcome, <strong style="color:var(--text-primary);">{{ session.get('name', 'Student') }}</strong>
+      </span>
+      <a href="{{ url_for('logout') }}" class="btn-signout">Sign Out</a>
+    </div>
+  </header>
+
+  <div class="content-container">
+    {% block content %}{% endblock %}
+  </div>
+
+  <script>lucide.createIcons();</script>
+</body>
+</html>

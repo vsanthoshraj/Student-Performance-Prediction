@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard Overview — Staff Portal{% endblock %}
+{% block header_title %}Faculty Academic Dashboard{% endblock %}
+
+{% block content %}
+<!-- Top KPI Metric Cards -->
+<div class="kpi-grid">
+  <div class="card-apple kpi-card kpi-total">
+    <span class="card-title"><i data-lucide="users"></i> Total Students</span>
+    <div class="card-value">{{ stats.get('total', 0) }}</div>
+    <div class="card-subtext">Live synced from Student Records</div>
+  </div>
+
+  <div class="card-apple kpi-card kpi-good">
+    <span class="card-title"><i data-lucide="check-circle"></i> Good Standing</span>
+    <div class="card-value" style="color:var(--color-good);">{{ stats.get('good', 0) }}</div>
+    <div class="card-subtext">Meeting attendance & marks target</div>
+  </div>
+
+  <div class="card-apple kpi-card kpi-warning">
+    <span class="card-title"><i data-lucide="alert-triangle"></i> Warning Needed</span>
+    <div class="card-value" style="color:var(--color-warning);">{{ stats.get('warning', 0) }}</div>
+    <div class="card-subtext">Single metric below benchmark</div>
+  </div>
+
+  <div class="card-apple kpi-card kpi-risk">
+    <span class="card-title"><i data-lucide="shield-alert"></i> Critical At-Risk</span>
+    <div class="card-value" style="color:var(--color-risk);">{{ stats.get('at_risk', 0) }}</div>
+    <div class="card-subtext">Immediate advising intervention required</div>
+  </div>
+</div>
+
+<!-- Quick Action Shortcuts Bar -->
+<div class="card-apple" style="margin-bottom:28px; padding:16px 24px;">
+  <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px;">
+    <div style="display:flex; align-items:center; gap:10px;">
+      <span style="font-size:13px; font-weight:700; color:var(--text-secondary); text-transform:uppercase; letter-spacing:0.5px;">
+        <i data-lucide="zap" style="width:16px; height:16px; vertical-align:middle; color:var(--color-accent);"></i> Quick Actions:
+      </span>
+    </div>
+    <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+      <a href="{{ url_for('upload') }}" class="btn-apple btn-primary-apple btn-sm">
+        <i data-lucide="file-up"></i> Batch Excel Upload
+      </a>
+      <a href="{{ url_for('download_template', sem_no=5) }}" class="btn-apple btn-secondary-apple btn-sm">
+        <i data-lucide="download"></i> Download Sem 5 Template
+      </a>
+      <a href="{{ url_for('data_entry') }}" class="btn-apple btn-secondary-apple btn-sm">
+        <i data-lucide="user-plus"></i> Add Student Profile
+      </a>
+      <a href="{{ url_for('alerts') }}" class="btn-apple btn-secondary-apple btn-sm">
+        <i data-lucide="mail"></i> Email Alerts ({{ stats.get('warning', 0) + stats.get('at_risk', 0) }})
+      </a>
+    </div>
+  </div>
+</div>
+
+<!-- Interactive Chart Visualizations (2 Columns) -->
+<div style="display:grid; grid-template-columns: 1fr 1fr; gap:24px; margin-bottom:28px;">
+  <div class="card-apple" style="display:flex; flex-direction:column;">
+    <div class="section-heading" style="margin-bottom:12px;">
+      <div>
+        <h3 class="card-title" style="font-size:16px; margin:0;"><i data-lucide="pie-chart"></i> Cohort Risk Distribution</h3>
+        <p class="card-subtext">Ratio of Good Standing vs Warning vs At-Risk students</p>
+      </div>
+    </div>
+    <div style="position:relative; height:240px; width:100%;">
+      <canvas id="riskDoughnutChart"
+              data-good="{{ stats.get('good', 0) }}"
+              data-warning="{{ stats.get('warning', 0) }}"
+              data-at-risk="{{ stats.get('at_risk', 0) }}"></canvas>
+    </div>
+  </div>
+
+  <div class="card-apple" style="display:flex; flex-direction:column;">
+    <div class="section-heading" style="margin-bottom:12px;">
+      <div>
+        <h3 class="card-title" style="font-size:16px; margin:0;"><i data-lucide="bar-chart-2"></i> Cohort Performance Averages</h3>
+        <p class="card-subtext">Overall class averages across evaluated benchmarks</p>
+      </div>
+    </div>
+    <div style="position:relative; height:240px; width:100%;">
+      <canvas id="metricsBarChart"
+              data-att="{{ stats.get('avg_attendance', 0) }}"
+              data-marks="{{ stats.get('avg_marks', 0) }}"
+              data-ass="{{ stats.get('avg_assignment', 0) }}"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- Student Table with Live Filter, Search, and Sort -->
+<div class="card-apple" style="margin-bottom:32px;">
+  <div class="chart-header" style="flex-wrap:wrap; gap:12px;">
+    <div>
+      <h3 class="chart-title"><i data-lucide="users" style="color:var(--color-accent); vertical-align:middle;"></i> Class Risk &amp; Performance Summary</h3>
+      <p class="card-subtext">Live roster evaluated by EduSense Multi-Factor Risk Engine</p>
+    </div>
+    <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+      <input type="text" id="dashTableSearch" class="form-input" placeholder="Search student..." style="width:190px; padding:7px 12px; font-size:13px;">
+      <select id="dashStatusFilter" class="form-input" style="width:140px; padding:7px 12px; font-size:13px;">
+        <option value="ALL">All Statuses</option>
+        <option value="GOOD">Good Standing</option>
+        <option value="WARNING">Early Warning</option>
+        <option value="AT RISK">Critical At-Risk</option>
+      </select>
+      <a href="{{ url_for('students') }}" class="btn-apple btn-primary-apple btn-sm">
+        <i data-lucide="external-link"></i> Student Directory
+      </a>
+    </div>
+  </div>
+
+  <div class="table-responsive">
+    <table class="table-apple" id="dashStudentsTable">
+      <thead>
+        <tr>
+          <th class="dash-sortable-th" data-col="id" style="cursor:pointer;">Student ID <span class="sort-icon">▲</span></th>
+          <th class="dash-sortable-th" data-col="name" style="cursor:pointer;">Name <span class="sort-icon">⇅</span></th>
+          <th class="dash-sortable-th" data-col="dept" style="cursor:pointer;">Department <span class="sort-icon">⇅</span></th>
+          <th class="dash-sortable-th" data-col="batch" style="cursor:pointer;">Year / Batch <span class="sort-icon">⇅</span></th>
+          <th class="dash-sortable-th" data-col="att" style="cursor:pointer; text-align:right;">Attendance <span class="sort-icon">⇅</span></th>
+          <th class="dash-sortable-th" data-col="marks" style="cursor:pointer; text-align:right;">Avg Marks <span class="sort-icon">⇅</span></th>
+          <th class="dash-sortable-th" data-col="risk" style="cursor:pointer; text-align:center;">Risk Score <span class="sort-icon">⇅</span></th>
+          <th class="dash-sortable-th" data-col="status" style="cursor:pointer; text-align:center;">Status <span class="sort-icon">⇅</span></th>
+          <th style="text-align:right;">Action</th>
+        </tr>
+      </thead>
+      <tbody id="dashStudentsTbody">
+        {% for s in students %}
+        <tr class="dash-student-row"
+            data-id="{{ s.get('Student ID', '')|lower }}"
+            data-name="{{ s.get('Name', '')|lower }}"
+            data-dept="{{ s.get('Department', '')|lower }}"
+            data-batch="{{ (s.get('Batch') or s.get('Year') or '')|lower }}"
+            data-att="{{ s.get('Attendance', 0) }}"
+            data-marks="{{ s.get('Marks', 0) }}"
+            data-risk="{{ s.get('RiskScore', 0) }}"
+            data-status="{{ s.get('Status', 'Good')|upper }}">
+          <td style="font-weight:700; color:var(--color-accent); font-family:monospace;">{{ s.get('Student ID') }}</td>
+          <td style="font-weight:600;">{{ s.get('Name') }}</td>
+          <td>{{ s.get('Department') }}</td>
+          <td>{{ s.get('Batch') or s.get('Year') }}</td>
+          <td style="text-align:right; font-weight:700; color:{{ 'var(--color-risk)' if s.get('Attendance', 0)|float < 75 else ('var(--color-warning)' if s.get('Attendance', 0)|float < 85 else 'inherit') }};">
+            {{ "%.1f"|format(s.get('Attendance', 0)|float) }}%
+          </td>
+          <td style="text-align:right; font-weight:700;">
+            {{ "%.1f"|format(s.get('Marks', 0)|float) }}
+          </td>
+          <td style="font-weight:700; text-align:center;">{{ s.get('RiskScore', '—') }}</td>
+          <td style="text-align:center;">
+            <span class="badge-status badge-{{ 'good' if s.get('Status') == 'Good' else ('warning' if s.get('Status') == 'Warning' else 'risk') }}">
+              <span class="dot"></span> {{ s.get('Status') }}
+            </span>
+          </td>
+          <td style="text-align:right; white-space:nowrap;">
+            <a href="{{ url_for('data_entry', student_id=s.get('Student ID')) }}" class="btn-apple btn-secondary-apple btn-sm" title="Enter semester marks">
+              <i data-lucide="file-edit"></i> Marks
+            </a>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="9" style="text-align:center; padding:36px; color:var(--text-muted);">
+            <p>No student records loaded. Click <a href="{{ url_for('upload') }}" style="color:var(--color-accent); font-weight:600;">"Batch Excel Upload"</a> or add a student to begin.</p>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}

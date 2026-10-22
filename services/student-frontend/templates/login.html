@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Student Portal Login — EduSense</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    @keyframes pulseGlow {
+      0%, 100% { transform: scale(1); opacity: 0.6; }
+      50% { transform: scale(1.08); opacity: 0.8; }
+    }
+    .orb-1 {
+      position: absolute; width: 340px; height: 340px; border-radius: 50%;
+      background: radial-gradient(circle, rgba(0, 122, 255, 0.25) 0%, rgba(0, 122, 255, 0) 70%);
+      top: -60px; left: -60px; filter: blur(50px); pointer-events: none;
+      animation: pulseGlow 8s ease-in-out infinite;
+    }
+    .orb-2 {
+      position: absolute; width: 380px; height: 380px; border-radius: 50%;
+      background: radial-gradient(circle, rgba(99, 102, 241, 0.2) 0%, rgba(99, 102, 241, 0) 70%);
+      bottom: -60px; right: -60px; filter: blur(50px); pointer-events: none;
+      animation: pulseGlow 10s ease-in-out infinite alternate;
+    }
+  </style>
+</head>
+<body style="display:flex; align-items:center; justify-content:center; min-height:100vh; background: radial-gradient(circle at 50% 15%, #EEF4FF 0%, #F5F7FA 75%); position:relative; overflow:hidden;">
+
+  <div class="orb-1"></div>
+  <div class="orb-2"></div>
+
+  <div style="width:100%; max-width:460px; padding:24px; position:relative; z-index:10;">
+    
+    <!-- Portal Switcher Tabs -->
+    <div style="display:flex; background:rgba(0,0,0,0.05); border:1px solid rgba(0,0,0,0.08); padding:5px; border-radius:16px; margin-bottom:20px; backdrop-filter:blur(10px);">
+      <a href="/login" style="flex:1; text-align:center; padding:10px 14px; border-radius:12px; color:var(--text-secondary); font-size:13px; font-weight:600; text-decoration:none; display:flex; align-items:center; justify-content:center; gap:8px; transition:all 0.2s;">
+        <i data-lucide="shield" style="width:16px; height:16px;"></i> Staff Portal
+      </a>
+      <a href="/student/login" style="flex:1; text-align:center; padding:10px 14px; border-radius:12px; background:var(--color-accent); color:white; font-size:13px; font-weight:700; text-decoration:none; display:flex; align-items:center; justify-content:center; gap:8px; box-shadow:0 4px 14px rgba(0,122,255,0.35);">
+        <i data-lucide="graduation-cap" style="width:16px; height:16px;"></i> Student Portal
+      </a>
+    </div>
+
+    <div class="glass-card" style="padding:40px 36px; text-align:center; box-shadow:0 24px 48px rgba(0,0,0,0.06), 0 4px 16px rgba(0,0,0,0.03); border:1px solid rgba(255,255,255,0.8); background:rgba(255,255,255,0.92); backdrop-filter:blur(20px); border-radius:24px;">
+      
+      <!-- Brand Icon & Header -->
+      <div class="brand-icon" style="margin:0 auto 16px; width:58px; height:58px; font-size:28px; box-shadow:0 8px 20px rgba(0,122,255,0.3);">✦</div>
+      <div style="display:inline-flex; align-items:center; gap:6px; background:rgba(52,199,89,0.12); color:#16A34A; border:1px solid rgba(52,199,89,0.3); padding:3px 10px; border-radius:20px; font-size:11px; font-weight:800; letter-spacing:0.05em; margin-bottom:8px;">
+        STUDENT ACCESS
+      </div>
+      <h1 style="font-size:24px; font-weight:800; color:var(--text-primary); margin:0; letter-spacing:-0.03em;">Student Portal Login</h1>
+      <p style="font-size:13px; color:var(--text-secondary); margin-top:6px; margin-bottom:24px;">
+        Sign in to view academic marksheets, SGPA progression, and attendance
+      </p>
+
+      <!-- Flash Messages -->
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          {% for category, message in messages %}
+            <div style="padding:12px 14px; border-radius:10px; margin-bottom:20px; font-size:13px; text-align:left; background:{{ 'rgba(52,199,89,0.15)' if category == 'success' else ('rgba(239,68,68,0.12)' if category == 'error' else 'rgba(0,122,255,0.1)') }}; color:{{ '#15803D' if category == 'success' else ('#B91C1C' if category == 'error' else 'var(--color-accent)') }}; border:1px solid {{ 'rgba(52,199,89,0.25)' if category == 'success' else ('rgba(239,68,68,0.25)' if category == 'error' else 'rgba(0,122,255,0.25)') }};">
+              {{ message }}
+            </div>
+          {% endfor %}
+        {% endif %}
+      {% endwith %}
+
+      <!-- Login Form -->
+      <form action="{{ url_for('login') }}" method="POST" style="text-align:left;">
+        <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token', '') }}">
+
+        <!-- Roll Number / Register ID -->
+        <div style="margin-bottom:18px;">
+          <label for="student_username" style="display:block; font-size:13px; font-weight:700; color:var(--text-primary); margin-bottom:6px;">
+            Student Register Number / Roll No
+          </label>
+          <div style="position:relative; display:flex; align-items:center;">
+            <i data-lucide="user" style="position:absolute; left:14px; width:16px; height:16px; color:var(--text-muted);"></i>
+            <input id="student_username" type="text" name="username" placeholder="e.g. 21AD001" required
+                   style="width:100%; padding:12px 14px 12px 38px; border-radius:12px; background:#FFFFFF; border:1px solid var(--border-light); color:var(--text-primary); font-size:14px; outline:none; transition:border 0.2s, box-shadow 0.2s;"
+                   onfocus="this.style.borderColor='var(--color-accent)'; this.style.boxShadow='0 0 0 3px rgba(0,122,255,0.15)';"
+                   onblur="this.style.borderColor='var(--border-light)'; this.style.boxShadow='none';">
+          </div>
+          <span style="font-size:11px; color:var(--text-muted); margin-top:4px; display:block;">Your university roll number or student ID</span>
+        </div>
+
+        <!-- Date of Birth / Password -->
+        <div style="margin-bottom:24px;">
+          <label for="student_password" style="display:block; font-size:13px; font-weight:700; color:var(--text-primary); margin-bottom:6px;">
+            Password / Date of Birth (DOB)
+          </label>
+          <div style="position:relative; display:flex; align-items:center;">
+            <i data-lucide="lock" style="position:absolute; left:14px; width:16px; height:16px; color:var(--text-muted);"></i>
+            <input id="student_password" type="password" name="password" placeholder="e.g. 15-05-2005 or 15052005" required
+                   style="width:100%; padding:12px 42px 12px 38px; border-radius:12px; background:#FFFFFF; border:1px solid var(--border-light); color:var(--text-primary); font-size:14px; outline:none; transition:border 0.2s, box-shadow 0.2s;"
+                   onfocus="this.style.borderColor='var(--color-accent)'; this.style.boxShadow='0 0 0 3px rgba(0,122,255,0.15)';"
+                   onblur="this.style.borderColor='var(--border-light)'; this.style.boxShadow='none';">
+            <button type="button" onclick="togglePasswordVisibility()" aria-label="Toggle password visibility"
+                    style="position:absolute; right:12px; background:none; border:none; cursor:pointer; color:var(--text-muted); padding:4px; display:flex; align-items:center;">
+              <i id="toggleIcon" data-lucide="eye" style="width:18px; height:18px;"></i>
+            </button>
+          </div>
+          <span style="font-size:11px; color:var(--text-muted); margin-top:4px; display:block;">Enter your date of birth as password</span>
+        </div>
+
+        <!-- Submit Button -->
+        <button type="submit" id="submitBtn"
+                style="width:100%; padding:14px; border-radius:12px; background:var(--color-accent-gradient); color:white; font-weight:800; border:none; cursor:pointer; font-size:15px; box-shadow:0 8px 24px rgba(0,122,255,0.25); transition:all 0.2s;"
+                onmouseover="this.style.transform='translateY(-1px)'; this.style.boxShadow='0 12px 28px rgba(0,122,255,0.32)';"
+                onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='0 8px 24px rgba(0,122,255,0.25)';">
+          Sign In as Student &rarr;
+        </button>
+      </form>
+
+      <div style="margin-top:24px; padding-top:18px; border-top:1px solid var(--border-light); text-align:center;">
+        <p style="font-size:12px; color:var(--text-muted); margin:0;">
+          Faculty / Admin user? <a href="/login" style="color:var(--color-accent); text-decoration:none; font-weight:700;">Go to Staff Portal &rarr;</a>
+        </p>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => lucide.createIcons());
+
+    function togglePasswordVisibility() {
+      const input = document.getElementById('student_password');
+      const icon = document.getElementById('toggleIcon');
+      if (input.type === 'password') {
+        input.type = 'text';
+        icon.setAttribute('data-lucide', 'eye-off');
+      } else {
+        input.type = 'password';
+        icon.setAttribute('data-lucide', 'eye');
+      }
+      lucide.createIcons();
+    }
+  </script>
+</body>
+</html>

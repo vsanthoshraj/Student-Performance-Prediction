@@ -1,0 +1,687 @@
+{% extends "base.html" %}
+
+{% block title %}Student Directory — JACSI Staff Portal{% endblock %}
+{% block header_title %}Student Directory &amp; Cohort Roster{% endblock %}
+
+{% block content %}
+<div class="card-apple">
+  <!-- Page Header & Action Controls -->
+  <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:20px; flex-wrap:wrap; gap:14px;">
+    <div>
+      <h3 class="card-title" style="font-size:20px; margin:0;">
+        <i data-lucide="users" style="color:var(--color-accent);"></i> Student Directory
+      </h3>
+      <p class="card-subtext" style="margin-top:4px;">
+        Search, filter, sort, edit profiles, and record semester marks across departments and cohorts.
+      </p>
+    </div>
+    <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+      <span id="record-count-badge" class="badge-status badge-good">{{ students|length }} of {{ students|length }} students</span>
+      <button type="button" id="btn-open-add-student" class="btn-apple btn-primary-apple btn-sm">
+        <i data-lucide="user-plus"></i> Add Student
+      </button>
+      <a href="{{ url_for('upload') }}" class="btn-apple btn-secondary-apple btn-sm">
+        <i data-lucide="file-spreadsheet"></i> Bulk Upload
+      </a>
+      <a href="{{ url_for('data_entry') }}" class="btn-apple btn-secondary-apple btn-sm">
+        <i data-lucide="book-open-check"></i> Marks Workbench
+      </a>
+    </div>
+  </div>
+
+  <!-- Filter & Sort Controls Toolbar -->
+  <div class="filter-toolbar">
+    <!-- Filter by Department -->
+    <div class="filter-group">
+      <label for="filter-dept"><i data-lucide="building-2" style="width:14px;height:14px;vertical-align:middle;"></i> Dept:</label>
+      <select id="filter-dept" class="form-input">
+        <option value="ALL">All Departments</option>
+        {% set unique_depts = [] %}
+        {% for s in students %}
+          {% set d = s.get('Department', '') %}
+          {% if d and d not in unique_depts %}
+            {% set _ = unique_depts.append(d) %}
+            <option value="{{ d }}">{{ d }}</option>
+          {% endif %}
+        {% endfor %}
+      </select>
+    </div>
+
+    <!-- Filter by Batch / Year -->
+    <div class="filter-group">
+      <label for="filter-batch"><i data-lucide="calendar" style="width:14px;height:14px;vertical-align:middle;"></i> Batch:</label>
+      <select id="filter-batch" class="form-input">
+        <option value="ALL">All Batches</option>
+        {% set unique_batches = [] %}
+        {% for s in students %}
+          {% set b = s.get('Batch') or s.get('Year') or '' %}
+          {% if b and b not in unique_batches %}
+            {% set _ = unique_batches.append(b) %}
+            <option value="{{ b }}">{{ b }}</option>
+          {% endif %}
+        {% endfor %}
+      </select>
+    </div>
+
+    <!-- Filter by Risk Status -->
+    <div class="filter-group">
+      <label for="filter-status"><i data-lucide="shield-alert" style="width:14px;height:14px;vertical-align:middle;"></i> Status:</label>
+      <select id="filter-status" class="form-input">
+        <option value="ALL">All Statuses</option>
+        <option value="Good">Good Standing</option>
+        <option value="Warning">Early Warning</option>
+        <option value="At Risk">Critical At-Risk</option>
+      </select>
+    </div>
+
+    <!-- Search Query -->
+    <div class="filter-group" style="flex:1.4; min-width:210px;">
+      <label for="filter-search"><i data-lucide="search" style="width:14px;height:14px;vertical-align:middle;"></i> Search:</label>
+      <input type="text" id="filter-search" class="form-input" placeholder="Search ID, name, email, dept...">
+    </div>
+
+    <!-- Sort By Field -->
+    <div class="filter-group">
+      <label for="sort-field"><i data-lucide="arrow-up-down" style="width:14px;height:14px;vertical-align:middle;"></i> Sort By:</label>
+      <select id="sort-field" class="form-input">
+        <option value="id">Register No.</option>
+        <option value="name">Student Name</option>
+        <option value="dept">Department</option>
+        <option value="batch">Batch / Year</option>
+        <option value="attendance">Attendance</option>
+        <option value="marks">Marks Avg</option>
+        <option value="status">Risk Status</option>
+      </select>
+    </div>
+
+    <!-- Sort Direction Toggle -->
+    <button type="button" id="sort-dir-btn" class="btn-apple btn-secondary-apple btn-sm" title="Toggle Sort Direction">
+      <span id="sort-dir-icon">▲</span> <span id="sort-dir-text">Asc</span>
+    </button>
+
+    <!-- Reset Filters -->
+    <button type="button" id="reset-filters-btn" class="btn-apple btn-secondary-apple btn-sm" title="Reset all filters">
+      <i data-lucide="rotate-ccw"></i> Reset
+    </button>
+  </div>
+
+  <!-- Student Directory Table -->
+  <div class="table-responsive">
+    <table class="table-apple" id="students-directory-table">
+      <thead>
+        <tr>
+          <th class="sortable-th" data-col="id">Register No. <span class="sort-indicator">▲</span></th>
+          <th class="sortable-th" data-col="name">Student Name <span class="sort-indicator">⇅</span></th>
+          <th>Email Address</th>
+          <th class="sortable-th" data-col="dept">Department <span class="sort-indicator">⇅</span></th>
+          <th class="sortable-th" data-col="batch">Batch / Year <span class="sort-indicator">⇅</span></th>
+          <th class="sortable-th" data-col="attendance" style="text-align:right;">Attendance <span class="sort-indicator">⇅</span></th>
+          <th class="sortable-th" data-col="marks" style="text-align:right;">Marks Avg <span class="sort-indicator">⇅</span></th>
+          <th class="sortable-th" data-col="status" style="text-align:center;">Standing <span class="sort-indicator">⇅</span></th>
+          <th style="text-align:right; min-width:180px;">Actions</th>
+        </tr>
+      </thead>
+      <tbody id="students-dir-tbody">
+        {% for s in students %}
+        <tr class="student-dir-row"
+            data-id="{{ s.get('Student ID', '')|lower }}"
+            data-name="{{ s.get('Name', '')|lower }}"
+            data-email="{{ s.get('Email', '')|lower }}"
+            data-dept="{{ s.get('Department', '')|lower }}"
+            data-batch="{{ (s.get('Batch') or s.get('Year') or '')|lower }}"
+            data-attendance="{{ s.get('Attendance', 0) }}"
+            data-marks="{{ s.get('Marks', 0) }}"
+            data-assignment="{{ s.get('Assignment', 0) }}"
+            data-phone="{{ s.get('Phone', '') }}"
+            data-status="{{ s.get('Status', 'Good')|lower }}">
+          <td style="font-weight:700; color:var(--color-accent); font-family:monospace; font-size:13px;">
+            {{ s.get('Student ID') }}
+          </td>
+          <td style="font-weight:600; color:var(--text-primary);">
+            {{ s.get('Name') }}
+          </td>
+          <td style="color:var(--text-secondary); font-size:13px;">
+            {{ s.get('Email') }}
+          </td>
+          <td>
+            <span class="badge-status" style="background:#F1F5F9; color:var(--text-primary); font-size:11px; padding:3px 8px; border-radius:6px; font-weight:600;">
+              {{ s.get('Department') }}
+            </span>
+          </td>
+          <td>
+            <span class="badge-status badge-good" style="font-size:11px; padding:3px 8px; border-radius:6px;">
+              {{ s.get('Batch') or s.get('Year') }}
+            </span>
+          </td>
+          <td style="text-align:right; font-weight:700; color:{{ 'var(--color-risk)' if s.get('Attendance', 0)|float < 75 else ('var(--color-warning)' if s.get('Attendance', 0)|float < 85 else 'var(--color-good)') }};">
+            {{ "%.1f"|format(s.get('Attendance', 0)|float) }}%
+          </td>
+          <td style="text-align:right; font-weight:700; color:{{ 'var(--color-risk)' if s.get('Marks', 0)|float < 50 else ('var(--color-warning)' if s.get('Marks', 0)|float < 65 else 'var(--text-primary)') }};">
+            {{ "%.1f"|format(s.get('Marks', 0)|float) }}
+          </td>
+          <td style="text-align:center;">
+            <span class="badge-status badge-{{ 'good' if s.get('Status') == 'Good' else ('warning' if s.get('Status') == 'Warning' else 'risk') }}">
+              <span class="dot"></span> {{ s.get('Status') }}
+            </span>
+          </td>
+          <td style="text-align:right; white-space:nowrap;">
+            <!-- Enter Marks Shortcut -->
+            <a href="{{ url_for('data_entry', student_id=s.get('Student ID')) }}" class="btn-apple btn-secondary-apple btn-sm" title="Enter semester marks">
+              <i data-lucide="file-edit"></i> Marks
+            </a>
+            <!-- Edit Profile Button -->
+            <button type="button" class="btn-apple btn-secondary-apple btn-sm edit-student-btn"
+                    data-id="{{ s.get('Student ID') }}"
+                    data-name="{{ s.get('Name') }}"
+                    data-email="{{ s.get('Email') }}"
+                    data-dept="{{ s.get('Department') }}"
+                    data-batch="{{ s.get('Batch') or s.get('Year') }}"
+                    data-phone="{{ s.get('Phone', '') }}"
+                    data-attendance="{{ s.get('Attendance', 0.0) }}"
+                    data-marks="{{ s.get('Marks', 0.0) }}"
+                    data-assignment="{{ s.get('Assignment', 0.0) }}"
+                    title="Edit student profile">
+              <i data-lucide="edit-3"></i> Edit
+            </button>
+            <!-- Delete Student Form -->
+            <form action="{{ url_for('staff_delete_student', student_id=s.get('Student ID')) }}" method="POST"
+                  onsubmit="return confirm('Permanently delete student {{ s.get('Name') }} ({{ s.get('Student ID') }}) from the system? This removes all marks and records.');"
+                  style="display:inline; margin-left:2px;">
+              <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token', '') }}">
+              <input type="hidden" name="redirect_to" value="{{ url_for('students') }}">
+              <button type="submit" class="btn-apple btn-danger-apple btn-sm" title="Delete student">
+                <i data-lucide="trash-2"></i>
+              </button>
+            </form>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="9" style="text-align:center; padding:48px 24px; color:var(--text-muted);">
+            <i data-lucide="users" style="width:42px; height:42px; stroke-width:1.5; margin-bottom:12px; display:inline-block; opacity:0.6;"></i>
+            <p style="font-size:15px; font-weight:600; color:var(--text-secondary); margin-bottom:6px;">No student records found</p>
+            <p style="font-size:13px; margin:0;">Click "+ Add Student" above or use Bulk Excel Upload to get started.</p>
+          </td>
+        </tr>
+        {% endfor %}
+        <tr id="dir-no-match-row" class="hidden">
+          <td colspan="9" style="text-align:center; padding:42px 24px; color:var(--text-muted);">
+            <i data-lucide="search-x" style="width:38px; height:38px; stroke-width:1.5; margin-bottom:10px; display:inline-block; opacity:0.6;"></i>
+            <p style="font-size:15px; font-weight:600; color:var(--text-secondary); margin-bottom:6px;">No matching students</p>
+            <p style="font-size:13px; margin:0;">No records matched your search or filter combination. Click "Reset" to clear filters.</p>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ========================================== -->
+<!-- Add Student Modal Dialog                   -->
+<!-- ========================================== -->
+<div id="addStudentModal" class="modal-backdrop hidden">
+  <div class="modal-dialog">
+    <div class="modal-header">
+      <h3 class="modal-title">
+        <i data-lucide="user-plus" style="color:var(--color-accent);"></i>
+        <span>Add New Student Profile</span>
+      </h3>
+      <button type="button" class="modal-close-btn" id="closeAddStudentModal">&times;</button>
+    </div>
+
+    <form action="{{ url_for('staff_add_student') }}" method="POST" id="addStudentForm">
+      <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token', '') }}">
+      <input type="hidden" name="redirect_to" value="{{ url_for('students') }}">
+
+      <div class="form-group">
+        <label class="form-label" for="add_student_id">Register Number (ID) *</label>
+        <input id="add_student_id" name="student_id" class="form-input" placeholder="Enter Student Roll Number" maxlength="50" required>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="add_student_name">Full Name *</label>
+        <input id="add_student_name" name="name" class="form-input" placeholder="Enter Full Name" maxlength="100" required>
+      </div>
+
+      <div class="form-row-2">
+        <div class="form-group">
+          <label class="form-label" for="add_student_email">Email Address *</label>
+          <input id="add_student_email" type="email" name="email" class="form-input" placeholder="student@college.edu" maxlength="100" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="add_student_dob">Date of Birth (DOB) *</label>
+          <input id="add_student_dob" type="date" name="dob" class="form-input" required>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="add_student_phone">Phone Number</label>
+        <input id="add_student_phone" name="phone" class="form-input" placeholder="+91 XXXXX XXXXX" maxlength="30">
+      </div>
+
+      <div class="form-row-2">
+        <div class="form-group">
+          <label class="form-label" for="add_student_department">Class / Department *</label>
+          <select id="add_student_department" name="department" class="form-input" required>
+            {% if master_departments %}
+              {% for d in master_departments %}
+                <option value="{{ d.name }}">{{ d.name }} ({{ d.code }})</option>
+              {% endfor %}
+            {% else %}
+              <option value="AI & DS">Artificial Intelligence &amp; Data Science (AI &amp; DS)</option>
+              <option value="CSE">Computer Science &amp; Engineering (CSE)</option>
+              <option value="ECE">Electronics &amp; Communication (ECE)</option>
+              <option value="IT">Information Technology (IT)</option>
+            {% endif %}
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="add_student_year">Academic Year / Batch *</label>
+          <select id="add_student_year" name="year" class="form-input" required>
+            {% if master_years %}
+              {% for y in master_years %}
+                <option value="{{ y.batch }}">{{ y.batch }} ({{ y.year_name }})</option>
+              {% endfor %}
+            {% else %}
+              <option value="2026-2030">2026-2030 (I Year)</option>
+              <option value="2025-2029">2025-2029 (II Year)</option>
+              <option value="2024-2028">2024-2028 (III Year)</option>
+              <option value="2023-2027">2023-2027 (IV Year)</option>
+            {% endif %}
+          </select>
+        </div>
+      </div>
+
+      <div class="form-row-3">
+        <div class="form-group">
+          <label class="form-label" for="add_student_attendance">Attendance %</label>
+          <input id="add_student_attendance" type="number" name="attendance" class="form-input" min="0" max="100" step="0.1" placeholder="0.0">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="add_student_marks">Marks / 100</label>
+          <input id="add_student_marks" type="number" name="marks" class="form-input" min="0" max="100" step="0.1" placeholder="0.0">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="add_student_assignment">Assignment %</label>
+          <input id="add_student_assignment" type="number" name="assignment" class="form-input" min="0" max="100" step="0.1" placeholder="0.0">
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn-apple btn-secondary-apple" id="cancelAddStudentBtn">Cancel</button>
+        <button type="submit" class="btn-apple btn-primary-apple">
+          <i data-lucide="check"></i> Create Student Profile
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ========================================== -->
+<!-- Edit Student Modal Dialog                  -->
+<!-- ========================================== -->
+<div id="editStudentModal" class="modal-backdrop hidden">
+  <div class="modal-dialog">
+    <div class="modal-header">
+      <h3 class="modal-title">
+        <i data-lucide="user-cog" style="color:var(--color-accent);"></i>
+        <span>Edit Student Profile</span>
+      </h3>
+      <button type="button" class="modal-close-btn" id="closeEditStudentModal">&times;</button>
+    </div>
+
+    <form action="{{ url_for('staff_update_student') }}" method="POST" id="editStudentForm">
+      <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token', '') }}">
+      <input type="hidden" name="redirect_to" value="{{ url_for('students') }}">
+      <input type="hidden" id="edit_student_id" name="student_id">
+
+      <div class="form-group">
+        <label class="form-label" for="edit_student_id_disp">Register Number (ID)</label>
+        <input id="edit_student_id_disp" class="form-input" disabled style="background:#F8FAFC; color:var(--text-secondary); cursor:not-allowed; font-family:monospace; font-weight:700;">
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="edit_name">Full Name *</label>
+        <input id="edit_name" name="name" class="form-input" maxlength="100" required>
+      </div>
+
+      <div class="form-row-2">
+        <div class="form-group">
+          <label class="form-label" for="edit_email">Email Address *</label>
+          <input id="edit_email" type="email" name="email" class="form-input" maxlength="100" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="edit_phone">Phone Number</label>
+          <input id="edit_phone" name="phone" class="form-input" maxlength="30">
+        </div>
+      </div>
+
+      <div class="form-row-2">
+        <div class="form-group">
+          <label class="form-label" for="edit_department">Class / Department *</label>
+          <select id="edit_department" name="department" class="form-input" required>
+            {% if master_departments %}
+              {% for d in master_departments %}
+                <option value="{{ d.name }}">{{ d.name }} ({{ d.code }})</option>
+              {% endfor %}
+            {% else %}
+              <option value="AI & DS">Artificial Intelligence &amp; Data Science (AI &amp; DS)</option>
+              <option value="CSE">Computer Science &amp; Engineering (CSE)</option>
+              <option value="ECE">Electronics &amp; Communication (ECE)</option>
+              <option value="IT">Information Technology (IT)</option>
+            {% endif %}
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="edit_year">Academic Year / Batch *</label>
+          <select id="edit_year" name="year" class="form-input" required>
+            {% if master_years %}
+              {% for y in master_years %}
+                <option value="{{ y.batch }}">{{ y.batch }} ({{ y.year_name }})</option>
+              {% endfor %}
+            {% else %}
+              <option value="2026-2030">2026-2030 (I Year)</option>
+              <option value="2025-2029">2025-2029 (II Year)</option>
+              <option value="2024-2028">2024-2028 (III Year)</option>
+              <option value="2023-2027">2023-2027 (IV Year)</option>
+            {% endif %}
+          </select>
+        </div>
+      </div>
+
+      <div class="form-row-3">
+        <div class="form-group">
+          <label class="form-label" for="edit_attendance">Attendance % *</label>
+          <input id="edit_attendance" type="number" name="attendance" class="form-input" min="0" max="100" step="0.1" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="edit_marks">Marks / 100 *</label>
+          <input id="edit_marks" type="number" name="marks" class="form-input" min="0" max="100" step="0.1" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="edit_assignment">Assignment % *</label>
+          <input id="edit_assignment" type="number" name="assignment" class="form-input" min="0" max="100" step="0.1" required>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn-apple btn-secondary-apple" id="cancelEditStudentBtn">Cancel</button>
+        <button type="submit" class="btn-apple btn-primary-apple">
+          <i data-lucide="save"></i> Update Profile
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  // Elements
+  const deptFilter = document.getElementById('filter-dept');
+  const batchFilter = document.getElementById('filter-batch');
+  const statusFilter = document.getElementById('filter-status');
+  const searchInput = document.getElementById('filter-search');
+  const sortSelect = document.getElementById('sort-field');
+  const sortDirBtn = document.getElementById('sort-dir-btn');
+  const sortDirIcon = document.getElementById('sort-dir-icon');
+  const sortDirText = document.getElementById('sort-dir-text');
+  const resetBtn = document.getElementById('reset-filters-btn');
+  const countBadge = document.getElementById('record-count-badge');
+  const tbody = document.getElementById('students-dir-tbody');
+  const rows = Array.from(tbody.querySelectorAll('.student-dir-row'));
+  const noMatchRow = document.getElementById('dir-no-match-row');
+
+  let sortAscending = true;
+
+  const statusPriority = {
+    'at risk': 1,
+    'warning': 2,
+    'good': 3
+  };
+
+  function applyFiltersAndSort() {
+    const selectedDept = (deptFilter ? deptFilter.value : 'ALL').toLowerCase();
+    const selectedBatch = (batchFilter ? batchFilter.value : 'ALL').toLowerCase();
+    const selectedStatus = (statusFilter ? statusFilter.value : 'ALL').toLowerCase();
+    const query = (searchInput ? searchInput.value : '').trim().toLowerCase();
+    const sortField = sortSelect ? sortSelect.value : 'id';
+
+    let visibleRows = [];
+
+    rows.forEach(row => {
+      const id = row.getAttribute('data-id') || '';
+      const name = row.getAttribute('data-name') || '';
+      const email = row.getAttribute('data-email') || '';
+      const dept = row.getAttribute('data-dept') || '';
+      const batch = row.getAttribute('data-batch') || '';
+      const status = row.getAttribute('data-status') || '';
+
+      const matchDept = (selectedDept === 'all') || dept.includes(selectedDept) || selectedDept.includes(dept);
+      const matchBatch = (selectedBatch === 'all') || (batch === selectedBatch);
+      const matchStatus = (selectedStatus === 'all') || status.includes(selectedStatus) || selectedStatus.includes(status);
+      const matchSearch = !query || id.includes(query) || name.includes(query) || email.includes(query) || dept.includes(query) || batch.includes(query);
+
+      if (matchDept && matchBatch && matchStatus && matchSearch) {
+        row.style.display = '';
+        visibleRows.push(row);
+      } else {
+        row.style.display = 'none';
+      }
+    });
+
+    // Sort visible rows
+    visibleRows.sort((a, b) => {
+      let valA, valB;
+      if (sortField === 'attendance' || sortField === 'marks') {
+        valA = parseFloat(a.getAttribute(`data-${sortField}`)) || 0;
+        valB = parseFloat(b.getAttribute(`data-${sortField}`)) || 0;
+        return sortAscending ? valA - valB : valB - valA;
+      } else if (sortField === 'status') {
+        const statA = (a.getAttribute('data-status') || '').toLowerCase();
+        const statB = (b.getAttribute('data-status') || '').toLowerCase();
+        valA = statusPriority[statA] || 99;
+        valB = statusPriority[statB] || 99;
+        return sortAscending ? valA - valB : valB - valA;
+      } else {
+        valA = (a.getAttribute(`data-${sortField}`) || '').toLowerCase();
+        valB = (b.getAttribute(`data-${sortField}`) || '').toLowerCase();
+        const comp = valA.localeCompare(valB, undefined, { numeric: true, sensitivity: 'base' });
+        return sortAscending ? comp : -comp;
+      }
+    });
+
+    // Re-append sorted rows
+    visibleRows.forEach(row => tbody.appendChild(row));
+
+    // Update count badge & empty state
+    if (countBadge) {
+      countBadge.textContent = `${visibleRows.length} of ${rows.length} students`;
+    }
+    if (noMatchRow) {
+      if (visibleRows.length === 0 && rows.length > 0) {
+        noMatchRow.classList.remove('hidden');
+        tbody.appendChild(noMatchRow);
+      } else {
+        noMatchRow.classList.add('hidden');
+      }
+    }
+
+    // Update table header sort indicators
+    document.querySelectorAll('.sortable-th').forEach(th => {
+      const col = th.getAttribute('data-col');
+      const ind = th.querySelector('.sort-indicator');
+      if (col === sortField) {
+        th.classList.add('active-sort');
+        if (ind) ind.textContent = sortAscending ? '▲' : '▼';
+      } else {
+        th.classList.remove('active-sort');
+        if (ind) ind.textContent = '⇅';
+      }
+    });
+  }
+
+  // Filter Listeners
+  if (deptFilter) deptFilter.addEventListener('change', applyFiltersAndSort);
+  if (batchFilter) batchFilter.addEventListener('change', applyFiltersAndSort);
+  if (statusFilter) statusFilter.addEventListener('change', applyFiltersAndSort);
+  if (searchInput) searchInput.addEventListener('input', applyFiltersAndSort);
+  if (sortSelect) sortSelect.addEventListener('change', applyFiltersAndSort);
+
+  // Toggle Sort Direction
+  if (sortDirBtn) {
+    sortDirBtn.addEventListener('click', function () {
+      sortAscending = !sortAscending;
+      if (sortDirIcon) sortDirIcon.textContent = sortAscending ? '▲' : '▼';
+      if (sortDirText) sortDirText.textContent = sortAscending ? 'Asc' : 'Desc';
+      applyFiltersAndSort();
+    });
+  }
+
+  // Clickable Header Sorting
+  document.querySelectorAll('.sortable-th').forEach(th => {
+    th.addEventListener('click', function () {
+      const col = this.getAttribute('data-col');
+      if (sortSelect && sortSelect.value === col) {
+        sortAscending = !sortAscending;
+      } else {
+        if (sortSelect) sortSelect.value = col;
+        sortAscending = true;
+      }
+      if (sortDirIcon) sortDirIcon.textContent = sortAscending ? '▲' : '▼';
+      if (sortDirText) sortDirText.textContent = sortAscending ? 'Asc' : 'Desc';
+      applyFiltersAndSort();
+    });
+  });
+
+  // Reset Button
+  if (resetBtn) {
+    resetBtn.addEventListener('click', function () {
+      if (deptFilter) deptFilter.value = 'ALL';
+      if (batchFilter) batchFilter.value = 'ALL';
+      if (statusFilter) statusFilter.value = 'ALL';
+      if (searchInput) searchInput.value = '';
+      if (sortSelect) sortSelect.value = 'id';
+      sortAscending = true;
+      if (sortDirIcon) sortDirIcon.textContent = '▲';
+      if (sortDirText) sortDirText.textContent = 'Asc';
+      applyFiltersAndSort();
+    });
+  }
+
+  // ========================================================
+  // Modal Handling: Add Student & Edit Student
+  // ========================================================
+  const addModal = document.getElementById('addStudentModal');
+  const btnOpenAdd = document.getElementById('btn-open-add-student');
+  const closeAddBtn = document.getElementById('closeAddStudentModal');
+  const cancelAddBtn = document.getElementById('cancelAddStudentBtn');
+
+  const editModal = document.getElementById('editStudentModal');
+  const closeEditBtn = document.getElementById('closeEditStudentModal');
+  const cancelEditBtn = document.getElementById('cancelEditStudentBtn');
+
+  function openModal(modal) {
+    if (modal) modal.classList.remove('hidden');
+  }
+
+  function closeModal(modal) {
+    if (modal) modal.classList.add('hidden');
+  }
+
+  if (btnOpenAdd) {
+    btnOpenAdd.addEventListener('click', () => openModal(addModal));
+  }
+  if (closeAddBtn) closeAddBtn.addEventListener('click', () => closeModal(addModal));
+  if (cancelAddBtn) cancelAddBtn.addEventListener('click', () => closeModal(addModal));
+
+  function openEditModal(btn) {
+    const sId = btn.getAttribute('data-id');
+    const name = btn.getAttribute('data-name');
+    const email = btn.getAttribute('data-email');
+    const dept = btn.getAttribute('data-dept');
+    const batch = btn.getAttribute('data-batch');
+    const phone = btn.getAttribute('data-phone') || '';
+    const att = btn.getAttribute('data-attendance') || '0.0';
+    const marks = btn.getAttribute('data-marks') || '0.0';
+    const ass = btn.getAttribute('data-assignment') || '0.0';
+
+    document.getElementById('edit_student_id').value = sId;
+    document.getElementById('edit_student_id_disp').value = sId;
+    document.getElementById('edit_name').value = name;
+    document.getElementById('edit_email').value = email;
+    document.getElementById('edit_phone').value = phone;
+    document.getElementById('edit_attendance').value = parseFloat(att).toFixed(1);
+    document.getElementById('edit_marks').value = parseFloat(marks).toFixed(1);
+    document.getElementById('edit_assignment').value = parseFloat(ass).toFixed(1);
+
+    // Select matching department or add option if missing
+    const deptSelect = document.getElementById('edit_department');
+    let deptMatched = false;
+    for (let opt of deptSelect.options) {
+      if (opt.value.toLowerCase() === (dept || '').toLowerCase() || opt.text.toLowerCase().includes((dept || '').toLowerCase())) {
+        opt.selected = true;
+        deptMatched = true;
+        break;
+      }
+    }
+    if (!deptMatched && dept) {
+      const newOpt = new Option(dept, dept, true, true);
+      deptSelect.add(newOpt);
+    }
+
+    // Select matching batch or add option if missing
+    const yearSelect = document.getElementById('edit_year');
+    let batchMatched = false;
+    for (let opt of yearSelect.options) {
+      if (opt.value.toLowerCase() === (batch || '').toLowerCase() || opt.text.toLowerCase().includes((batch || '').toLowerCase())) {
+        opt.selected = true;
+        batchMatched = true;
+        break;
+      }
+    }
+    if (!batchMatched && batch) {
+      const newOpt = new Option(batch, batch, true, true);
+      yearSelect.add(newOpt);
+    }
+
+    openModal(editModal);
+  }
+
+  document.querySelectorAll('.edit-student-btn').forEach(btn => {
+    btn.addEventListener('click', function () {
+      openEditModal(this);
+    });
+  });
+
+  if (closeEditBtn) closeEditBtn.addEventListener('click', () => closeModal(editModal));
+  if (cancelEditBtn) cancelEditBtn.addEventListener('click', () => closeModal(editModal));
+
+  // Close modals on backdrop click
+  [addModal, editModal].forEach(modal => {
+    if (modal) {
+      modal.addEventListener('click', function (e) {
+        if (e.target === modal) closeModal(modal);
+      });
+    }
+  });
+
+  // Close modals on Escape key
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+      closeModal(addModal);
+      closeModal(editModal);
+    }
+  });
+
+  // Re-render Lucide icons
+  if (window.lucide) {
+    window.lucide.createIcons();
+  }
+
+  // Initial sort & filter run
+  applyFiltersAndSort();
+});
+</script>
+{% endblock %}

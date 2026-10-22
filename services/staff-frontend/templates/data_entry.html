@@ -1,0 +1,742 @@
+{% extends "base.html" %}
+
+{% block title %}Semester Marksheet &amp; SGPA Workbench — JACSI Staff Portal{% endblock %}
+{% block header_title %}Semester Marksheet &amp; SGPA Workbench{% endblock %}
+
+{% block content %}
+<!-- Top Header & Quick Links -->
+<div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:20px; flex-wrap:wrap; gap:12px;">
+  <div>
+    <h2 style="font-size:22px; font-weight:800; color:var(--text-primary); margin:0;">
+      <i data-lucide="book-open-check" style="color:var(--color-accent); vertical-align:middle;"></i> Semester Marksheet &amp; SGPA Workbench
+    </h2>
+    <p class="card-subtext" style="margin-top:4px;">
+      Record course marks, evaluate attendance, auto-compute UGC letter grades, and recalculate cumulative SGPA.
+    </p>
+  </div>
+  <div style="display:flex; align-items:center; gap:10px;">
+    <a href="{{ url_for('students') }}" class="btn-apple btn-secondary-apple btn-sm">
+      <i data-lucide="users"></i> Student Directory
+    </a>
+    <a href="{{ url_for('upload') }}" class="btn-apple btn-secondary-apple btn-sm">
+      <i data-lucide="file-spreadsheet"></i> Bulk Excel Upload
+    </a>
+  </div>
+</div>
+
+<!-- Main Workbench Card -->
+<section class="card-apple" id="marks-workbench-card">
+  <form action="{{ url_for('staff_enter_marks') }}" method="POST" id="curriculum-marks-form">
+    <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token', '') }}">
+    <input type="hidden" name="subjects_json" id="subjects_json" value="">
+
+    <!-- Fallback fields for single-subject compatibility -->
+    <input type="hidden" name="subject_code" id="fallback_subject_code" value="">
+    <input type="hidden" name="subject_name" id="fallback_subject_name" value="">
+    <input type="hidden" name="credits" id="fallback_credits" value="3">
+    <input type="hidden" name="internal_marks" id="fallback_internal" value="0">
+    <input type="hidden" name="external_marks" id="fallback_external" value="0">
+    <input type="hidden" name="attendance" id="fallback_attendance" value="85">
+
+    <!-- Top Selection Bar: Department, Student, Semester -->
+    <div style="display:grid; grid-template-columns: minmax(180px, 1.2fr) minmax(260px, 2fr) minmax(150px, 1fr) auto; gap:16px; align-items:flex-end;">
+      <!-- 1. Select Department -->
+      <div class="form-group" style="margin:0;">
+        <label class="form-label" for="marks_dept">
+          <i data-lucide="building-2" style="width:14px; height:14px; vertical-align:middle; color:var(--color-accent);"></i> Department
+        </label>
+        <select id="marks_dept" class="form-input">
+          <option value="ALL">All Departments</option>
+          {% if departments %}
+            {% for d in departments %}
+              <option value="{{ d.name }}">{{ d.name }} ({{ d.code }})</option>
+            {% endfor %}
+          {% else %}
+            <option value="AI & DS">Artificial Intelligence &amp; Data Science (AI &amp; DS)</option>
+            <option value="CSE">Computer Science &amp; Engineering (CSE)</option>
+            <option value="ECE">Electronics &amp; Communication (ECE)</option>
+            <option value="IT">Information Technology (IT)</option>
+          {% endif %}
+        </select>
+      </div>
+
+      <!-- 2. Target Student -->
+      <div class="form-group" style="margin:0;">
+        <label class="form-label" for="marks_student">
+          <i data-lucide="user" style="width:14px; height:14px; vertical-align:middle; color:var(--color-good);"></i> Target Student *
+        </label>
+        <select id="marks_student" name="student_id" class="form-input" required>
+          <option value="">Select a student...</option>
+          {% for s in students %}
+            <option value="{{ s.get('Student ID') }}"
+                    {% if selected_student_id and selected_student_id == s.get('Student ID') %}selected{% endif %}
+                    data-dept="{{ s.get('Department', '') }}"
+                    data-batch="{{ s.get('Batch') or s.get('Year') or '' }}"
+                    data-name="{{ s.get('Name', '') }}"
+                    data-email="{{ s.get('Email', '') }}"
+                    data-marks="{{ s.get('Marks', 0) }}"
+                    data-att="{{ s.get('Attendance', 0) }}"
+                    data-status="{{ s.get('Status', 'Good') }}">
+              {{ s.get('Student ID') }} — {{ s.get('Name') }} ({{ s.get('Department') }})
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <!-- 3. Semester Target -->
+      <div class="form-group" style="margin:0;">
+        <label class="form-label" for="sem_no">
+          <i data-lucide="calendar" style="width:14px; height:14px; vertical-align:middle; color:#8B5CF6;"></i> Target Semester *
+        </label>
+        <select id="sem_no" name="sem_no" class="form-input" required>
+          {% for sem in range(1, 9) %}
+            <option value="{{ sem }}" {% if sem == 5 %}selected{% endif %}>Semester {{ sem }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <!-- 4. Quick Action Buttons -->
+      <div style="display:flex; gap:8px;">
+        <button type="button" id="btn-load-curriculum" class="btn-apple btn-secondary-apple" style="padding:10px 14px; white-space:nowrap;" title="Populate standard curriculum subjects for selected department and semester">
+          <i data-lucide="sparkles"></i> Load Subjects
+        </button>
+        <button type="button" id="btn-add-subject-row" class="btn-apple btn-secondary-apple" style="padding:10px 14px; white-space:nowrap;" title="Add custom course row">
+          <i data-lucide="plus"></i> Add Course
+        </button>
+      </div>
+    </div>
+
+    <!-- Active Student Information Banner -->
+    <div id="selected-student-banner" class="hidden" style="background:#F8FAFC; border:1px solid #E2E8F0; border-radius:12px; padding:14px 20px; margin-top:20px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px;">
+      <div style="display:flex; align-items:center; gap:14px;">
+        <div style="width:40px; height:40px; border-radius:10px; background:rgba(0, 122, 255, 0.12); color:var(--color-accent); display:flex; align-items:center; justify-content:center; font-weight:800; font-size:16px;">
+          <i data-lucide="user-check" style="width:20px; height:20px;"></i>
+        </div>
+        <div>
+          <div id="banner-student-name" style="font-weight:700; font-size:15px; color:var(--text-primary);">Student Name</div>
+          <div style="font-size:12px; color:var(--text-secondary); margin-top:2px;">
+            ID: <strong id="banner-student-id" style="color:var(--text-primary); font-family:monospace;">—</strong> &nbsp;&bull;&nbsp;
+            Dept: <strong id="banner-student-dept">—</strong> &nbsp;&bull;&nbsp;
+            Batch: <strong id="banner-student-batch">—</strong>
+          </div>
+        </div>
+      </div>
+      <div style="display:flex; align-items:center; gap:14px;">
+        <div style="font-size:12px; text-align:right;">
+          <span style="color:var(--text-muted);">Current Avg Marks:</span> <strong id="banner-student-marks">0.0</strong> &nbsp;|&nbsp;
+          <span style="color:var(--text-muted);">Attendance:</span> <strong id="banner-student-att">0.0%</strong>
+        </div>
+        <span id="banner-student-status" class="badge-status badge-good">Good Standing</span>
+      </div>
+    </div>
+
+    <!-- Multi-Subject Interactive Table -->
+    <div class="table-responsive" style="margin-top:20px; border:1px solid var(--border-light); border-radius:12px; overflow-x:auto;">
+      <table class="table-apple" id="curriculum-table" style="margin:0; width:100%; min-width:880px;">
+        <thead>
+          <tr style="background:#F8FAFC;">
+            <th style="width:40px; text-align:center;">#</th>
+            <th style="width:130px;">Subject Code *</th>
+            <th style="min-width:220px;">Subject Title *</th>
+            <th style="width:80px; text-align:center;">Credits *</th>
+            <th style="width:115px;">Internal (/40) *</th>
+            <th style="width:115px;">External (/60) *</th>
+            <th style="width:95px; text-align:center;">Total (/100)</th>
+            <th style="width:120px; text-align:center;">Grade &amp; Pts</th>
+            <th style="width:115px;">Attendance % *</th>
+            <th style="width:60px; text-align:center;">Action</th>
+          </tr>
+        </thead>
+        <tbody id="curriculum-tbody">
+          <!-- Populated by JavaScript -->
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Live Performance Summary & Submit Bar -->
+    <div style="margin-top:20px; background:#F8FAFC; border:1px solid var(--border-light); border-radius:12px; padding:18px 24px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px;">
+      <div style="display:flex; gap:24px; align-items:center; flex-wrap:wrap;">
+        <div>
+          <div style="font-size:11px; text-transform:uppercase; color:var(--text-muted); font-weight:700;">Courses</div>
+          <div id="stat-subject-count" style="font-size:18px; font-weight:800; color:var(--text-primary);">0</div>
+        </div>
+        <div style="height:28px; width:1px; background:var(--border-light);"></div>
+        <div>
+          <div style="font-size:11px; text-transform:uppercase; color:var(--text-muted); font-weight:700;">Credits</div>
+          <div id="stat-total-credits" style="font-size:18px; font-weight:800; color:var(--text-primary);">0</div>
+        </div>
+        <div style="height:28px; width:1px; background:var(--border-light);"></div>
+        <div>
+          <div style="font-size:11px; text-transform:uppercase; color:var(--text-muted); font-weight:700;">Grade Points</div>
+          <div id="stat-earned-pts" style="font-size:18px; font-weight:800; color:var(--text-primary);">0</div>
+        </div>
+        <div style="height:28px; width:1px; background:var(--border-light);"></div>
+        <div>
+          <div style="font-size:11px; text-transform:uppercase; color:var(--text-muted); font-weight:700;">Avg Attendance</div>
+          <div id="stat-avg-att" style="font-size:18px; font-weight:800; color:var(--text-primary);">0.0%</div>
+        </div>
+        <div style="height:28px; width:1px; background:var(--border-light);"></div>
+        <div>
+          <div style="font-size:11px; text-transform:uppercase; color:var(--text-muted); font-weight:700;">Projected SGPA</div>
+          <div id="stat-projected-sgpa" style="font-size:20px; font-weight:800; color:var(--color-accent);">0.00 / 10.0</div>
+        </div>
+        <div style="height:28px; width:1px; background:var(--border-light);"></div>
+        <div>
+          <div style="font-size:11px; text-transform:uppercase; color:var(--text-muted); font-weight:700;">Standing</div>
+          <span id="stat-projected-standing" class="badge-status badge-good" style="font-size:12px; margin-top:2px; display:inline-block;">Pass</span>
+        </div>
+      </div>
+
+      <div style="display:flex; gap:10px; align-items:center;">
+        <button type="button" id="btn-clear-curriculum" class="btn-apple btn-secondary-apple" style="padding:11px 16px;">
+          <i data-lucide="rotate-ccw"></i> Reset
+        </button>
+        <button type="submit" id="btn-submit-marks" class="btn-apple btn-primary-apple" style="padding:11px 22px; font-weight:700;">
+          <i data-lucide="check-circle-2"></i> Save Marks &amp; Recalculate SGPA
+        </button>
+      </div>
+    </div>
+  </form>
+</section>
+
+<!-- UGC 10-Point Letter Grading Reference Accordion -->
+<div class="card-apple" style="margin-top:24px; padding:20px 24px;">
+  <div style="display:flex; align-items:center; justify-content:space-between;">
+    <div style="font-weight:700; font-size:14px; color:var(--text-primary); display:flex; align-items:center; gap:8px;">
+      <i data-lucide="award" style="width:18px; height:18px; color:var(--color-accent);"></i>
+      UGC &amp; Anna University 10-Point Letter Grading Scale Reference
+    </div>
+    <span style="font-size:12px; color:var(--text-muted);">Standardized 10-Point Credit Scale</span>
+  </div>
+  <div style="margin-top:14px; display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); gap:10px;">
+    <div style="background:#F8FAFC; border:1px solid #E2E8F0; border-radius:8px; padding:10px; text-align:center;">
+      <span class="badge-status badge-good" style="font-size:11px; padding:2px 8px;">O (10 Pts)</span>
+      <div style="font-size:12px; font-weight:700; margin-top:4px;">90 - 100</div>
+      <div style="font-size:11px; color:var(--text-muted);">Outstanding</div>
+    </div>
+    <div style="background:#F8FAFC; border:1px solid #E2E8F0; border-radius:8px; padding:10px; text-align:center;">
+      <span class="badge-status badge-good" style="font-size:11px; padding:2px 8px;">A+ (9 Pts)</span>
+      <div style="font-size:12px; font-weight:700; margin-top:4px;">80 - 89</div>
+      <div style="font-size:11px; color:var(--text-muted);">Excellent</div>
+    </div>
+    <div style="background:#F8FAFC; border:1px solid #E2E8F0; border-radius:8px; padding:10px; text-align:center;">
+      <span class="badge-status" style="background:#EEF2FF; color:#4F46E5; font-size:11px; padding:2px 8px; font-weight:700;">A (8 Pts)</span>
+      <div style="font-size:12px; font-weight:700; margin-top:4px;">70 - 79</div>
+      <div style="font-size:11px; color:var(--text-muted);">Very Good</div>
+    </div>
+    <div style="background:#F8FAFC; border:1px solid #E2E8F0; border-radius:8px; padding:10px; text-align:center;">
+      <span class="badge-status" style="background:#FEF3C7; color:#92400E; font-size:11px; padding:2px 8px; font-weight:700;">B+ (7 Pts)</span>
+      <div style="font-size:12px; font-weight:700; margin-top:4px;">60 - 69</div>
+      <div style="font-size:11px; color:var(--text-muted);">Good</div>
+    </div>
+    <div style="background:#F8FAFC; border:1px solid #E2E8F0; border-radius:8px; padding:10px; text-align:center;">
+      <span class="badge-status" style="background:#FEF3C7; color:#92400E; font-size:11px; padding:2px 8px; font-weight:700;">B (6 Pts)</span>
+      <div style="font-size:12px; font-weight:700; margin-top:4px;">50 - 59</div>
+      <div style="font-size:11px; color:var(--text-muted);">Above Average</div>
+    </div>
+    <div style="background:#F8FAFC; border:1px solid #E2E8F0; border-radius:8px; padding:10px; text-align:center;">
+      <span class="badge-status badge-warning" style="font-size:11px; padding:2px 8px;">C (5 Pts)</span>
+      <div style="font-size:12px; font-weight:700; margin-top:4px;">45 - 49</div>
+      <div style="font-size:11px; color:var(--text-muted);">Pass</div>
+    </div>
+    <div style="background:#F8FAFC; border:1px solid #E2E8F0; border-radius:8px; padding:10px; text-align:center;">
+      <span class="badge-status badge-risk" style="font-size:11px; padding:2px 8px;">U / RA (0 Pts)</span>
+      <div style="font-size:12px; font-weight:700; margin-top:4px;">&lt; 45</div>
+      <div style="font-size:11px; color:var(--text-muted);">Re-appearance</div>
+    </div>
+  </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const CURRICULUM_DATA = {
+    "AI & DS": {
+      1: [
+        { code: "HS3152", name: "Professional English I", credits: 3 },
+        { code: "MA3151", name: "Matrices and Calculus", credits: 4 },
+        { code: "PH3151", name: "Engineering Physics", credits: 3 },
+        { code: "CY3151", name: "Engineering Chemistry", credits: 3 },
+        { code: "GE3151", name: "Problem Solving and Python", credits: 3 }
+      ],
+      2: [
+        { code: "HS3252", name: "Professional English II", credits: 2 },
+        { code: "MA3251", name: "Statistics and Numerical Methods", credits: 4 },
+        { code: "PH3256", name: "Physics for Information Science", credits: 3 },
+        { code: "BE3251", name: "Basic Electrical & Electronics", credits: 3 },
+        { code: "CS3251", name: "Programming in C", credits: 3 }
+      ],
+      3: [
+        { code: "MA3354", name: "Discrete Mathematics", credits: 4 },
+        { code: "CS3351", name: "Digital Principles & Computer Org", credits: 4 },
+        { code: "CS3352", name: "Foundations of Data Science", credits: 3 },
+        { code: "CD3291", name: "Data Structures and Algorithms", credits: 3 },
+        { code: "CS3391", name: "Object Oriented Programming", credits: 3 }
+      ],
+      4: [
+        { code: "CS3452", name: "Theory of Computation", credits: 3 },
+        { code: "CS3491", name: "Artificial Intelligence & ML", credits: 4 },
+        { code: "CS3492", name: "Database Management Systems", credits: 3 },
+        { code: "AD3491", name: "Data Science and Analytics", credits: 3 },
+        { code: "GE3451", name: "Environmental Sciences", credits: 2 }
+      ],
+      5: [
+        { code: "AD3501", name: "Deep Learning", credits: 3 },
+        { code: "CW3551", name: "Big Data Technologies", credits: 3 },
+        { code: "CS3551", name: "Distributed Computing", credits: 3 },
+        { code: "CS3591", name: "Computer Networks", credits: 4 },
+        { code: "AD3511", name: "Deep Learning Laboratory", credits: 2 }
+      ],
+      6: [
+        { code: "AI3601", name: "Natural Language Processing", credits: 3 },
+        { code: "AI3602", name: "Computer Vision", credits: 3 },
+        { code: "IT3601", name: "Cloud Computing", credits: 4 },
+        { code: "AI3611", name: "Computer Vision & NLP Lab", credits: 2 }
+      ],
+      7: [
+        { code: "AI3701", name: "Reinforcement Learning", credits: 3 },
+        { code: "AI3702", name: "Generative AI and LLMs", credits: 3 },
+        { code: "AI3711", name: "Project Work I", credits: 4 }
+      ],
+      8: [
+        { code: "AI3811", name: "Project Work II / Industry Internship", credits: 10 }
+      ]
+    },
+    "CSE": {
+      3: [
+        { code: "MA3354", name: "Discrete Mathematics", credits: 4 },
+        { code: "CS3351", name: "Digital Principles", credits: 4 },
+        { code: "CS3301", name: "Data Structures", credits: 3 },
+        { code: "CS3391", name: "Object Oriented Programming", credits: 3 }
+      ],
+      4: [
+        { code: "CS3451", name: "Operating Systems", credits: 3 },
+        { code: "CS3452", name: "Theory of Computation", credits: 3 },
+        { code: "CS3491", name: "AI and Machine Learning", credits: 4 },
+        { code: "CS3492", name: "Database Management Systems", credits: 3 }
+      ],
+      5: [
+        { code: "CS3501", name: "Compiler Design", credits: 4 },
+        { code: "CS3551", name: "Distributed Systems", credits: 3 },
+        { code: "CS3591", name: "Computer Networks", credits: 4 },
+        { code: "CS3511", name: "Compiler Laboratory", credits: 2 }
+      ],
+      6: [
+        { code: "CCS335", name: "Cloud Computing", credits: 3 },
+        { code: "CS3691", name: "Embedded Systems & IoT", credits: 4 },
+        { code: "CS3601", name: "Software Engineering & Agile", credits: 3 }
+      ]
+    },
+    "ECE": {
+      5: [
+        { code: "EC3501", name: "Wireless Communication", credits: 4 },
+        { code: "EC3551", name: "VLSI Design", credits: 3 },
+        { code: "EC3552", name: "Transmission Lines & RF", credits: 3 },
+        { code: "EC3511", name: "VLSI Laboratory", credits: 2 }
+      ]
+    },
+    "IT": {
+      5: [
+        { code: "IT3501", name: "Full Stack Web Development", credits: 4 },
+        { code: "CS3591", name: "Computer Networks", credits: 4 },
+        { code: "IT3502", name: "Information Security", credits: 3 },
+        { code: "IT3511", name: "Web Development Laboratory", credits: 2 }
+      ]
+    }
+  };
+
+  const marksDeptSelect = document.getElementById('marks_dept');
+  const marksStudentSelect = document.getElementById('marks_student');
+  const semNoSelect = document.getElementById('sem_no');
+  const curriculumTbody = document.getElementById('curriculum-tbody');
+  const btnLoadCurriculum = document.getElementById('btn-load-curriculum');
+  const btnAddSubjectRow = document.getElementById('btn-add-subject-row');
+  const btnClearCurriculum = document.getElementById('btn-clear-curriculum');
+  const marksForm = document.getElementById('curriculum-marks-form');
+  const studentBanner = document.getElementById('selected-student-banner');
+
+  function normalizeDeptName(deptStr) {
+    if (!deptStr) return 'AI & DS';
+    const s = deptStr.toUpperCase();
+    if (s.includes('AI') || s.includes('DATA')) return 'AI & DS';
+    if (s.includes('CSE') || s.includes('COMPUTER')) return 'CSE';
+    if (s.includes('ECE') || s.includes('ELECTRONIC')) return 'ECE';
+    if (s.includes('IT') || s.includes('INFORMATION')) return 'IT';
+    return 'AI & DS';
+  }
+
+  function calcGrade(totalScore) {
+    const score = parseFloat(totalScore) || 0;
+    if (score >= 90) return { grade: 'O', points: 10, label: 'badge-good' };
+    if (score >= 80) return { grade: 'A+', points: 9, label: 'badge-good' };
+    if (score >= 70) return { grade: 'A', points: 8, label: 'badge-good' };
+    if (score >= 60) return { grade: 'B+', points: 7, label: 'badge-good' };
+    if (score >= 50) return { grade: 'B', points: 6, label: 'badge-warning' };
+    if (score >= 45) return { grade: 'C', points: 5, label: 'badge-warning' };
+    return { grade: 'U / RA', points: 0, label: 'badge-risk' };
+  }
+
+  function filterStudentsByDept() {
+    if (!marksDeptSelect || !marksStudentSelect) return;
+    const selectedDept = (marksDeptSelect.value || 'ALL').toUpperCase();
+    let currentSelectedHidden = false;
+
+    for (let i = 1; i < marksStudentSelect.options.length; i++) {
+      const opt = marksStudentSelect.options[i];
+      const optDept = (opt.getAttribute('data-dept') || '').toUpperCase();
+
+      let matches = false;
+      if (selectedDept === 'ALL') {
+        matches = true;
+      } else if (optDept.includes(selectedDept) || selectedDept.includes(optDept)) {
+        matches = true;
+      } else {
+        matches = normalizeDeptName(optDept) === normalizeDeptName(selectedDept);
+      }
+
+      if (matches) {
+        opt.style.display = '';
+        opt.disabled = false;
+      } else {
+        opt.style.display = 'none';
+        opt.disabled = true;
+        if (marksStudentSelect.value === opt.value) {
+          currentSelectedHidden = true;
+        }
+      }
+    }
+
+    if (currentSelectedHidden) {
+      marksStudentSelect.value = '';
+      updateStudentBanner();
+    }
+  }
+
+  function updateStudentBanner() {
+    if (!marksStudentSelect) return;
+    const selectedOption = marksStudentSelect.options[marksStudentSelect.selectedIndex];
+    if (!selectedOption || !selectedOption.value) {
+      if (studentBanner) studentBanner.classList.add('hidden');
+      return;
+    }
+
+    if (studentBanner) {
+      studentBanner.classList.remove('hidden');
+      const name = selectedOption.getAttribute('data-name') || '';
+      const id = selectedOption.value;
+      const dept = selectedOption.getAttribute('data-dept') || '';
+      const batch = selectedOption.getAttribute('data-batch') || '';
+      const marks = selectedOption.getAttribute('data-marks') || '0';
+      const att = selectedOption.getAttribute('data-att') || '0';
+      const status = selectedOption.getAttribute('data-status') || 'Good';
+
+      const dName = document.getElementById('banner-student-name');
+      const dId = document.getElementById('banner-student-id');
+      const dDept = document.getElementById('banner-student-dept');
+      const dBatch = document.getElementById('banner-student-batch');
+      const dMarks = document.getElementById('banner-student-marks');
+      const dAtt = document.getElementById('banner-student-att');
+
+      if (dName) dName.textContent = name;
+      if (dId) dId.textContent = id;
+      if (dDept) dDept.textContent = dept;
+      if (dBatch) dBatch.textContent = batch;
+      if (dMarks) dMarks.textContent = parseFloat(marks).toFixed(1);
+      if (dAtt) dAtt.textContent = parseFloat(att).toFixed(1) + '%';
+
+      const statusBadge = document.getElementById('banner-student-status');
+      if (statusBadge) {
+        statusBadge.textContent = status === 'At Risk' ? 'Critical At-Risk' : (status === 'Warning' ? 'Early Warning' : 'Good Standing');
+        statusBadge.className = 'badge-status ' + (status === 'At Risk' ? 'badge-risk' : (status === 'Warning' ? 'badge-warning' : 'badge-good'));
+      }
+    }
+  }
+
+  function createSubjectRow(code='', name='', credits=3, internal=32.0, external=48.0, attendance=88.0) {
+    if (!curriculumTbody) return;
+    const tr = document.createElement('tr');
+    tr.className = 'curriculum-row';
+    const rowIdx = curriculumTbody.children.length + 1;
+    const total = (parseFloat(internal) + parseFloat(external)).toFixed(1);
+    const gr = calcGrade(total);
+
+    tr.innerHTML = `
+      <td style="text-align:center; font-weight:700; color:var(--text-muted); font-size:12px;" class="row-num">${rowIdx}</td>
+      <td>
+        <input type="text" class="form-input sub-code" value="${code}" placeholder="e.g. AD3501" style="font-size:12px; padding:6px 8px; font-weight:700; font-family:monospace;" required>
+      </td>
+      <td>
+        <input type="text" class="form-input sub-name" value="${name}" placeholder="Subject Title" style="font-size:12px; padding:6px 8px;" required>
+      </td>
+      <td>
+        <input type="number" class="form-input sub-credits" min="1" max="12" value="${credits}" style="font-size:12px; padding:6px 4px; text-align:center; font-weight:700;" required>
+      </td>
+      <td>
+        <input type="number" class="form-input sub-internal" min="0" max="40" step="0.5" value="${internal}" style="font-size:12px; padding:6px 6px;" required>
+      </td>
+      <td>
+        <input type="number" class="form-input sub-external" min="0" max="60" step="0.5" value="${external}" style="font-size:12px; padding:6px 6px;" required>
+      </td>
+      <td style="text-align:center; font-weight:800; font-size:13px; color:var(--text-primary);" class="sub-total">
+        ${total}
+      </td>
+      <td style="text-align:center;">
+        <span class="badge-status ${gr.label} sub-grade" style="font-size:11px; padding:3px 7px;">${gr.grade} (${gr.points})</span>
+      </td>
+      <td>
+        <input type="number" class="form-input sub-attendance" min="0" max="100" step="0.5" value="${attendance}" style="font-size:12px; padding:6px 6px;" required>
+      </td>
+      <td style="text-align:center;">
+        <button type="button" class="btn-apple btn-danger-apple btn-sm btn-del-row" style="padding:4px 8px;" title="Remove row">
+          <i data-lucide="trash-2" style="width:13px; height:13px;"></i>
+        </button>
+      </td>
+    `;
+
+    const intInput = tr.querySelector('.sub-internal');
+    const extInput = tr.querySelector('.sub-external');
+    const credInput = tr.querySelector('.sub-credits');
+    const attInput = tr.querySelector('.sub-attendance');
+    const delBtn = tr.querySelector('.btn-del-row');
+
+    function updateRowCalc() {
+      const iVal = parseFloat(intInput.value) || 0;
+      const eVal = parseFloat(extInput.value) || 0;
+      const tot = (iVal + eVal).toFixed(1);
+      tr.querySelector('.sub-total').textContent = tot;
+      const res = calcGrade(tot);
+      const gradeBadge = tr.querySelector('.sub-grade');
+      gradeBadge.textContent = `${res.grade} (${res.points})`;
+      gradeBadge.className = `badge-status ${res.label} sub-grade`;
+      recalculateOverallSGPA();
+    }
+
+    intInput.addEventListener('input', updateRowCalc);
+    extInput.addEventListener('input', updateRowCalc);
+    credInput.addEventListener('input', recalculateOverallSGPA);
+    attInput.addEventListener('input', recalculateOverallSGPA);
+
+    delBtn.addEventListener('click', function() {
+      tr.remove();
+      renumberRows();
+      recalculateOverallSGPA();
+    });
+
+    curriculumTbody.appendChild(tr);
+    if (window.lucide) window.lucide.createIcons();
+    recalculateOverallSGPA();
+  }
+
+  function renumberRows() {
+    if (!curriculumTbody) return;
+    Array.from(curriculumTbody.querySelectorAll('.curriculum-row')).forEach((row, i) => {
+      const numCell = row.querySelector('.row-num');
+      if (numCell) numCell.textContent = i + 1;
+    });
+  }
+
+  function recalculateOverallSGPA() {
+    if (!curriculumTbody) return;
+    const rows = Array.from(curriculumTbody.querySelectorAll('.curriculum-row'));
+    let totalCredits = 0;
+    let earnedPoints = 0;
+    let totalAtt = 0;
+    let hasArrear = false;
+
+    rows.forEach(r => {
+      const credits = parseInt(r.querySelector('.sub-credits').value) || 0;
+      const iVal = parseFloat(r.querySelector('.sub-internal').value) || 0;
+      const eVal = parseFloat(r.querySelector('.sub-external').value) || 0;
+      const att = parseFloat(r.querySelector('.sub-attendance').value) || 0;
+      const tot = iVal + eVal;
+      const gr = calcGrade(tot);
+
+      totalCredits += credits;
+      earnedPoints += (credits * gr.points);
+      totalAtt += att;
+
+      if (gr.points === 0 || tot < 45) {
+        hasArrear = true;
+      }
+    });
+
+    const count = rows.length;
+    const sgpa = totalCredits > 0 ? (earnedPoints / totalCredits).toFixed(2) : '0.00';
+    const avgAtt = count > 0 ? (totalAtt / count).toFixed(1) : '0.0';
+
+    const elCount = document.getElementById('stat-subject-count');
+    const elCred = document.getElementById('stat-total-credits');
+    const elPts = document.getElementById('stat-earned-pts');
+    const elAtt = document.getElementById('stat-avg-att');
+    const elSgpa = document.getElementById('stat-projected-sgpa');
+    const standingBadge = document.getElementById('stat-projected-standing');
+
+    if (elCount) elCount.textContent = count;
+    if (elCred) elCred.textContent = totalCredits;
+    if (elPts) elPts.textContent = earnedPoints;
+    if (elAtt) elAtt.textContent = avgAtt + '%';
+    if (elSgpa) elSgpa.textContent = `${sgpa} / 10.0`;
+
+    if (standingBadge) {
+      if (hasArrear || parseFloat(sgpa) < 5.0 || (count > 0 && parseFloat(avgAtt) < 75.0)) {
+        standingBadge.textContent = 'At Risk / Arrear';
+        standingBadge.className = 'badge-status badge-risk';
+      } else if (parseFloat(sgpa) >= 8.5) {
+        standingBadge.textContent = 'Distinction (O / A+)';
+        standingBadge.className = 'badge-status badge-good';
+      } else if (parseFloat(sgpa) >= 7.0) {
+        standingBadge.textContent = 'First Class';
+        standingBadge.className = 'badge-status badge-good';
+      } else {
+        standingBadge.textContent = 'Second Class / Pass';
+        standingBadge.className = 'badge-status badge-warning';
+      }
+    }
+  }
+
+  function loadCurriculumForSelection() {
+    if (!curriculumTbody) return;
+    const selectedDept = (marksDeptSelect ? marksDeptSelect.value : '') || 'AI & DS';
+    const normDept = normalizeDeptName(selectedDept);
+    const sem = semNoSelect ? (parseInt(semNoSelect.value) || 5) : 5;
+
+    curriculumTbody.innerHTML = '';
+
+    const deptCourses = (CURRICULUM_DATA[normDept] && CURRICULUM_DATA[normDept][sem])
+      || (CURRICULUM_DATA["AI & DS"][sem])
+      || [
+        { code: `SUB${sem}01`, name: "Core Theory Course I", credits: 4 },
+        { code: `SUB${sem}02`, name: "Core Theory Course II", credits: 3 },
+        { code: `SUB${sem}03`, name: "Core Theory Course III", credits: 3 },
+        { code: `SUB${sem}04`, name: "Professional Elective", credits: 3 },
+        { code: `LAB${sem}01`, name: "Laboratory Practical", credits: 2 }
+      ];
+
+    deptCourses.forEach(c => {
+      createSubjectRow(c.code, c.name, c.credits, 32.0, 48.0, 88.0);
+    });
+  }
+
+  if (marksDeptSelect) {
+    marksDeptSelect.addEventListener('change', () => {
+      filterStudentsByDept();
+      loadCurriculumForSelection();
+    });
+  }
+
+  if (marksStudentSelect) {
+    marksStudentSelect.addEventListener('change', () => {
+      const opt = marksStudentSelect.options[marksStudentSelect.selectedIndex];
+      if (opt && opt.value) {
+        const studentDept = opt.getAttribute('data-dept');
+        if (studentDept && marksDeptSelect && marksDeptSelect.value === 'ALL') {
+          for (let o of marksDeptSelect.options) {
+            if (o.value === studentDept || o.text.includes(studentDept)) {
+              marksDeptSelect.value = o.value;
+              break;
+            }
+          }
+        }
+      }
+      updateStudentBanner();
+      loadCurriculumForSelection();
+    });
+  }
+
+  if (semNoSelect) {
+    semNoSelect.addEventListener('change', loadCurriculumForSelection);
+  }
+
+  if (btnLoadCurriculum) {
+    btnLoadCurriculum.addEventListener('click', loadCurriculumForSelection);
+  }
+
+  if (btnAddSubjectRow) {
+    btnAddSubjectRow.addEventListener('click', () => {
+      createSubjectRow('', '', 3, 30.0, 45.0, 85.0);
+    });
+  }
+
+  if (btnClearCurriculum) {
+    btnClearCurriculum.addEventListener('click', () => {
+      curriculumTbody.innerHTML = '';
+      createSubjectRow('', '', 3, 30.0, 45.0, 85.0);
+      recalculateOverallSGPA();
+    });
+  }
+
+  if (marksForm) {
+    marksForm.addEventListener('submit', function (e) {
+      if (!marksStudentSelect || !marksStudentSelect.value) {
+        alert('Please select a target student first.');
+        if (marksStudentSelect) marksStudentSelect.focus();
+        e.preventDefault();
+        return;
+      }
+
+      const rows = Array.from(curriculumTbody.querySelectorAll('.curriculum-row'));
+      if (rows.length === 0) {
+        alert('Please add at least one subject row.');
+        e.preventDefault();
+        return;
+      }
+
+      const subjects = [];
+      let valid = true;
+
+      rows.forEach((r, idx) => {
+        const code = (r.querySelector('.sub-code').value || '').trim();
+        const name = (r.querySelector('.sub-name').value || '').trim();
+        const credits = parseInt(r.querySelector('.sub-credits').value) || 3;
+        const internal = parseFloat(r.querySelector('.sub-internal').value) || 0;
+        const external = parseFloat(r.querySelector('.sub-external').value) || 0;
+        const attendance = parseFloat(r.querySelector('.sub-attendance').value) || 85;
+
+        if (!code || !name) {
+          alert(`Row #${idx + 1}: Subject Code and Subject Title are required.`);
+          valid = false;
+          return;
+        }
+
+        const tot = parseFloat((internal + external).toFixed(1));
+        const gr = calcGrade(tot);
+
+        subjects.push({
+          subject_code: code,
+          subject_name: name,
+          credits: credits,
+          internal_marks: internal,
+          external_marks: external,
+          total_marks: tot,
+          grade: gr.grade,
+          grade_points: gr.points,
+          attendance: attendance
+        });
+      });
+
+      if (!valid) {
+        e.preventDefault();
+        return;
+      }
+
+      document.getElementById('subjects_json').value = JSON.stringify(subjects);
+
+      if (subjects.length > 0) {
+        document.getElementById('fallback_subject_code').value = subjects[0].subject_code;
+        document.getElementById('fallback_subject_name').value = subjects[0].subject_name;
+        document.getElementById('fallback_credits').value = subjects[0].credits;
+        document.getElementById('fallback_internal').value = subjects[0].internal_marks;
+        document.getElementById('fallback_external').value = subjects[0].external_marks;
+        document.getElementById('fallback_attendance').value = subjects[0].attendance;
+      }
+    });
+  }
+
+  // Initialize
+  filterStudentsByDept();
+  if (marksStudentSelect && marksStudentSelect.value) {
+    updateStudentBanner();
+  }
+  loadCurriculumForSelection();
+});
+</script>
+{% endblock %}
