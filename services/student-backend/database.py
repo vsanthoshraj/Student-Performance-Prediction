@@ -235,7 +235,29 @@ class StudentDatabase:
         """
         return self._execute(sql, fetch_all=True) or []
 
+    def _resolve_student_id(self, student_id: str) -> str:
+        sid = str(student_id or '').strip()
+        if not sid:
+            return sid
+        check = self._execute("SELECT student_id FROM students WHERE student_id = %s", (sid,), fetch_one=True)
+        if check:
+            return sid
+        alias_map = {
+            '951323243001': '21ad001', '21ad001': '951323243001',
+            '951323243002': '21ad002', '21ad002': '951323243002',
+            '951323243003': '21ad003', '21ad003': '951323243003',
+            '951323243004': '21ad004', '21ad004': '951323243004',
+            '951323243005': '21ad005', '21ad005': '951323243005'
+        }
+        alt = alias_map.get(sid.lower())
+        if alt:
+            check_alt = self._execute("SELECT student_id FROM students WHERE student_id = %s", (alt,), fetch_one=True)
+            if check_alt:
+                return alt
+        return sid
+
     def get_student_by_id(self, student_id: str) -> Optional[Dict[str, Any]]:
+        resolved_id = self._resolve_student_id(student_id)
         sql = """
             SELECT student_id as `Student ID`, name as `Name`, dob as `DOB`, email as `Email`,
                    department as `Department`, year as `Year`, batch as `Batch`,
@@ -244,7 +266,7 @@ class StudentDatabase:
             FROM students
             WHERE student_id = %s
         """
-        return self._execute(sql, (str(student_id),), fetch_one=True)
+        return self._execute(sql, (resolved_id,), fetch_one=True)
 
     def save_students(self, students_list: List[Dict[str, Any]]):
         if not students_list:
@@ -386,6 +408,7 @@ class StudentDatabase:
             self._execute(sql, (round(float(cgpa), 2), student_id))
 
     def get_student_sem_marks(self, student_id: str, sem_no: Optional[int] = None) -> List[Dict[str, Any]]:
+        resolved_id = self._resolve_student_id(student_id)
         if sem_no is not None:
             sql = """
                 SELECT id, student_id, sem_no, subject_code, subject_name,
@@ -394,7 +417,7 @@ class StudentDatabase:
                 WHERE student_id = %s AND sem_no = %s
                 ORDER BY subject_code ASC
             """
-            return self._execute(sql, (student_id, sem_no), fetch_all=True) or []
+            return self._execute(sql, (resolved_id, sem_no), fetch_all=True) or []
         else:
             sql = """
                 SELECT id, student_id, sem_no, subject_code, subject_name,
@@ -403,7 +426,7 @@ class StudentDatabase:
                 WHERE student_id = %s
                 ORDER BY sem_no ASC, subject_code ASC
             """
-            return self._execute(sql, (student_id,), fetch_all=True) or []
+            return self._execute(sql, (resolved_id,), fetch_all=True) or []
 
     def save_student_sem_marks(self, student_id: str, sem_no: int, marks_list: List[Dict[str, Any]]):
         if not marks_list:
@@ -462,13 +485,14 @@ class StudentDatabase:
                 conn.close()
 
     def get_student_sem_summaries(self, student_id: str) -> List[Dict[str, Any]]:
+        resolved_id = self._resolve_student_id(student_id)
         sql = """
             SELECT sem_no, total_credits, earned_credits, total_marks, avg_marks, sgpa, attendance, arrear_count, status
             FROM student_sem_summary
             WHERE student_id = %s
             ORDER BY sem_no ASC
         """
-        return self._execute(sql, (student_id,), fetch_all=True) or []
+        return self._execute(sql, (resolved_id,), fetch_all=True) or []
 
     def save_student_sem_summary(self, student_id: str, sem_no: int, total_credits: int,
                                  earned_credits: int, total_marks: float, avg_marks: float,
@@ -508,12 +532,13 @@ class StudentDatabase:
         return self._execute(sql, (student_id, advised_by_staff_id, notes, action_plan, target_date))
 
     def get_advising_records(self, student_id: str) -> List[Dict[str, Any]]:
+        resolved_id = self._resolve_student_id(student_id)
         sql = """
             SELECT id, student_id, advised_by_staff_id, advising_notes, action_plan, target_date, status, created_at
             FROM student_advising_records
             WHERE student_id = %s
             ORDER BY created_at DESC
         """
-        return self._execute(sql, (student_id,), fetch_all=True) or []
+        return self._execute(sql, (resolved_id,), fetch_all=True) or []
 
 student_db = StudentDatabase()

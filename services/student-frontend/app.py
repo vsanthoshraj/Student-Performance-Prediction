@@ -20,10 +20,17 @@ except Exception:
 
 app = Flask(
     __name__,
+    static_url_path='/student/static',
     template_folder=os.path.join(BASE_DIR, 'templates'),
     static_folder=os.path.join(BASE_DIR, 'static')
 )
 app.config.from_object(Config)
+
+@app.route('/static/<path:filename>')
+def legacy_static(filename):
+    from flask import send_from_directory
+    return send_from_directory(app.static_folder, filename)
+
 
 @app.after_request
 def add_security_headers(response):
