@@ -7,6 +7,12 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
   {% block head_scripts %}{% endblock %}
   <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    (function() {
+      const savedTheme = localStorage.getItem('edusense_student_theme');
+      if (savedTheme === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+    })();
+  </script>
 </head>
 <body>
 
@@ -23,8 +29,11 @@
       </div>
     </div>
 
-    <div style="display:flex; align-items:center; gap:16px;">
-      <a href="/login" style="font-size:12px; font-weight:700; color:var(--text-secondary); text-decoration:none; display:flex; align-items:center; gap:6px; padding:6px 12px; border:1px solid var(--border-light); border-radius:10px; background:white; transition:all 0.2s;">
+    <div style="display:flex; align-items:center; gap:12px;">
+      <button type="button" id="themeToggleBtn" class="icon-btn-nav" onclick="toggleStudentTheme()" title="Toggle Light / Dark theme" aria-label="Toggle theme">
+        <i id="studentThemeIcon" data-lucide="moon" style="width:16px; height:16px;"></i>
+      </button>
+      <a href="/login" style="font-size:12px; font-weight:700; color:var(--text-secondary); text-decoration:none; display:flex; align-items:center; gap:6px; padding:6px 12px; border:1px solid var(--border-light); border-radius:10px; background:var(--bg-card); transition:all 0.2s;">
         <i data-lucide="shield" style="width:14px; height:14px; color:var(--color-accent);"></i> Staff Portal &nearr;
       </a>
       <span style="font-size:13px; color:var(--text-secondary);">
@@ -38,6 +47,26 @@
     {% block content %}{% endblock %}
   </div>
 
-  <script>lucide.createIcons();</script>
+  <script>
+    function syncStudentThemeIcon() {
+      const icon = document.getElementById('studentThemeIcon');
+      if (!icon) return;
+      const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+      icon.setAttribute('data-lucide', isDark ? 'sun' : 'moon');
+      if (window.lucide) lucide.createIcons();
+    }
+    function toggleStudentTheme() {
+      const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+      if (isDark) {
+        document.documentElement.removeAttribute('data-theme');
+        localStorage.setItem('edusense_student_theme', 'light');
+      } else {
+        document.documentElement.setAttribute('data-theme', 'dark');
+        localStorage.setItem('edusense_student_theme', 'dark');
+      }
+      syncStudentThemeIcon();
+    }
+    document.addEventListener('DOMContentLoaded', syncStudentThemeIcon);
+  </script>
 </body>
 </html>

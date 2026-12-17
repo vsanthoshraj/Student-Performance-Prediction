@@ -130,21 +130,34 @@
       </div>
     </div>
 
+    <!-- Formula Legend -->
+    <div style="margin-top:16px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; background:var(--color-accent-bg); border:1px solid var(--color-accent-border); border-radius:10px; padding:10px 16px; font-size:12px; color:var(--text-secondary);">
+      <div>
+        <strong style="color:var(--color-accent);">Internal (/40) Auto-Formula:</strong>
+        IAT 1 (/50 &rarr; 12) + IAT 2 (/50 &rarr; 12) + MCQ (/20 &rarr; 8) + Assignment (/20 &rarr; 8) = <strong>40 Marks</strong>
+      </div>
+      <span id="savedMarksStatus" style="font-size:11px; font-weight:700; color:var(--text-muted);">Ready</span>
+    </div>
+
     <!-- Multi-Subject Interactive Table -->
-    <div class="table-responsive" style="margin-top:20px; border:1px solid var(--border-light); border-radius:12px; overflow-x:auto;">
-      <table class="table-apple" id="curriculum-table" style="margin:0; width:100%; min-width:880px;">
+    <div class="table-responsive" style="margin-top:14px; border:1px solid var(--border-light); border-radius:12px; overflow-x:auto;">
+      <table class="table-apple table-compact" id="curriculum-table" style="margin:0; width:100%; min-width:1120px;">
         <thead>
           <tr style="background:#F8FAFC;">
-            <th style="width:40px; text-align:center;">#</th>
-            <th style="width:130px;">Subject Code *</th>
-            <th style="min-width:220px;">Subject Title *</th>
-            <th style="width:80px; text-align:center;">Credits *</th>
-            <th style="width:115px;">Internal (/40) *</th>
-            <th style="width:115px;">External (/60) *</th>
-            <th style="width:95px; text-align:center;">Total (/100)</th>
-            <th style="width:120px; text-align:center;">Grade &amp; Pts</th>
-            <th style="width:115px;">Attendance % *</th>
-            <th style="width:60px; text-align:center;">Action</th>
+            <th style="width:34px; text-align:center;">#</th>
+            <th style="width:105px;">Code *</th>
+            <th style="min-width:185px;">Subject Title *</th>
+            <th style="width:65px; text-align:center;">Cr *</th>
+            <th style="width:82px;">IAT 1 (/50)</th>
+            <th style="width:82px;">IAT 2 (/50)</th>
+            <th style="width:76px;">MCQ (/20)</th>
+            <th style="width:80px;">Assign (/20)</th>
+            <th style="width:88px;">Internal (/40)</th>
+            <th style="width:88px;">External (/60)</th>
+            <th style="width:78px; text-align:center;">Total</th>
+            <th style="width:105px; text-align:center;">Grade</th>
+            <th style="width:82px;">Att % *</th>
+            <th style="width:46px; text-align:center;">Del</th>
           </tr>
         </thead>
         <tbody id="curriculum-tbody">
@@ -155,7 +168,7 @@
 
     <!-- Live Performance Summary & Submit Bar -->
     <div style="margin-top:20px; background:#F8FAFC; border:1px solid var(--border-light); border-radius:12px; padding:18px 24px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px;">
-      <div style="display:flex; gap:24px; align-items:center; flex-wrap:wrap;">
+      <div style="display:flex; gap:20px; align-items:center; flex-wrap:wrap;">
         <div>
           <div style="font-size:11px; text-transform:uppercase; color:var(--text-muted); font-weight:700;">Courses</div>
           <div id="stat-subject-count" style="font-size:18px; font-weight:800; color:var(--text-primary);">0</div>
@@ -164,6 +177,11 @@
         <div>
           <div style="font-size:11px; text-transform:uppercase; color:var(--text-muted); font-weight:700;">Credits</div>
           <div id="stat-total-credits" style="font-size:18px; font-weight:800; color:var(--text-primary);">0</div>
+        </div>
+        <div style="height:28px; width:1px; background:var(--border-light);"></div>
+        <div>
+          <div style="font-size:11px; text-transform:uppercase; color:var(--text-muted); font-weight:700;">Avg Internal</div>
+          <div id="stat-avg-internal" style="font-size:18px; font-weight:800; color:var(--color-accent);">0.0 / 40</div>
         </div>
         <div style="height:28px; width:1px; background:var(--border-light);"></div>
         <div>
@@ -451,30 +469,52 @@ document.addEventListener('DOMContentLoaded', function () {
     }
   }
 
-  function createSubjectRow(code='', name='', credits=3, internal=32.0, external=48.0, attendance=88.0) {
+  function computeInternalFromComponents(iat1, iat2, mcq, assignment) {
+    const c1 = Math.min(50, Math.max(0, parseFloat(iat1) || 0));
+    const c2 = Math.min(50, Math.max(0, parseFloat(iat2) || 0));
+    const cm = Math.min(20, Math.max(0, parseFloat(mcq) || 0));
+    const ca = Math.min(20, Math.max(0, parseFloat(assignment) || 0));
+    return parseFloat((((c1 / 50) * 12) + ((c2 / 50) * 12) + ((cm / 20) * 8) + ((ca / 20) * 8)).toFixed(1));
+  }
+
+  function createSubjectRow(code='', name='', credits=3, iat1=40.0, iat2=40.0, mcq=16.0, assignment=16.0, internal=null, external=48.0, attendance=88.0) {
     if (!curriculumTbody) return;
     const tr = document.createElement('tr');
     tr.className = 'curriculum-row';
     const rowIdx = curriculumTbody.children.length + 1;
-    const total = (parseFloat(internal) + parseFloat(external)).toFixed(1);
+    const computedInt = computeInternalFromComponents(iat1, iat2, mcq, assignment);
+    const intVal = (internal !== null && internal !== undefined && !isNaN(parseFloat(internal))) ? parseFloat(internal) : computedInt;
+    const total = (intVal + parseFloat(external || 0)).toFixed(1);
     const gr = calcGrade(total);
 
     tr.innerHTML = `
       <td style="text-align:center; font-weight:700; color:var(--text-muted); font-size:12px;" class="row-num">${rowIdx}</td>
       <td>
-        <input type="text" class="form-input sub-code" value="${code}" placeholder="e.g. AD3501" style="font-size:12px; padding:6px 8px; font-weight:700; font-family:monospace;" required>
+        <input type="text" class="form-input sub-code" value="${code}" placeholder="e.g. AD3501" style="font-size:12px; padding:6px 7px; font-weight:700; font-family:monospace;" required>
       </td>
       <td>
-        <input type="text" class="form-input sub-name" value="${name}" placeholder="Subject Title" style="font-size:12px; padding:6px 8px;" required>
+        <input type="text" class="form-input sub-name" value="${name}" placeholder="Subject Title" style="font-size:12px; padding:6px 7px;" required>
       </td>
       <td>
         <input type="number" class="form-input sub-credits" min="1" max="12" value="${credits}" style="font-size:12px; padding:6px 4px; text-align:center; font-weight:700;" required>
       </td>
       <td>
-        <input type="number" class="form-input sub-internal" min="0" max="40" step="0.5" value="${internal}" style="font-size:12px; padding:6px 6px;" required>
+        <input type="number" class="form-input sub-iat1" min="0" max="50" step="0.5" value="${iat1}" style="font-size:12px; padding:6px 5px;" required>
       </td>
       <td>
-        <input type="number" class="form-input sub-external" min="0" max="60" step="0.5" value="${external}" style="font-size:12px; padding:6px 6px;" required>
+        <input type="number" class="form-input sub-iat2" min="0" max="50" step="0.5" value="${iat2}" style="font-size:12px; padding:6px 5px;" required>
+      </td>
+      <td>
+        <input type="number" class="form-input sub-mcq" min="0" max="20" step="0.5" value="${mcq}" style="font-size:12px; padding:6px 5px;" required>
+      </td>
+      <td>
+        <input type="number" class="form-input sub-assign" min="0" max="20" step="0.5" value="${assignment}" style="font-size:12px; padding:6px 5px;" required>
+      </td>
+      <td>
+        <input type="number" class="form-input sub-internal" min="0" max="40" step="0.1" value="${intVal.toFixed(1)}" style="font-size:12px; padding:6px 5px; font-weight:700; color:var(--color-accent);" required>
+      </td>
+      <td>
+        <input type="number" class="form-input sub-external" min="0" max="60" step="0.5" value="${external}" style="font-size:12px; padding:6px 5px;" required>
       </td>
       <td style="text-align:center; font-weight:800; font-size:13px; color:var(--text-primary);" class="sub-total">
         ${total}
@@ -483,7 +523,7 @@ document.addEventListener('DOMContentLoaded', function () {
         <span class="badge-status ${gr.label} sub-grade" style="font-size:11px; padding:3px 7px;">${gr.grade} (${gr.points})</span>
       </td>
       <td>
-        <input type="number" class="form-input sub-attendance" min="0" max="100" step="0.5" value="${attendance}" style="font-size:12px; padding:6px 6px;" required>
+        <input type="number" class="form-input sub-attendance" min="0" max="100" step="0.5" value="${attendance}" style="font-size:12px; padding:6px 5px;" required>
       </td>
       <td style="text-align:center;">
         <button type="button" class="btn-apple btn-danger-apple btn-sm btn-del-row" style="padding:4px 8px;" title="Remove row">
@@ -492,11 +532,22 @@ document.addEventListener('DOMContentLoaded', function () {
       </td>
     `;
 
+    const iat1Input = tr.querySelector('.sub-iat1');
+    const iat2Input = tr.querySelector('.sub-iat2');
+    const mcqInput = tr.querySelector('.sub-mcq');
+    const assignInput = tr.querySelector('.sub-assign');
     const intInput = tr.querySelector('.sub-internal');
     const extInput = tr.querySelector('.sub-external');
     const credInput = tr.querySelector('.sub-credits');
     const attInput = tr.querySelector('.sub-attendance');
     const delBtn = tr.querySelector('.btn-del-row');
+
+    function updateRowFromComponents() {
+      const autoInt = computeInternalFromComponents(iat1Input.value, iat2Input.value, mcqInput.value, assignInput.value);
+      intInput.value = autoInt.toFixed(1);
+      intInput.dataset.override = '0';
+      updateRowCalc();
+    }
 
     function updateRowCalc() {
       const iVal = parseFloat(intInput.value) || 0;
@@ -510,7 +561,14 @@ document.addEventListener('DOMContentLoaded', function () {
       recalculateOverallSGPA();
     }
 
-    intInput.addEventListener('input', updateRowCalc);
+    iat1Input.addEventListener('input', updateRowFromComponents);
+    iat2Input.addEventListener('input', updateRowFromComponents);
+    mcqInput.addEventListener('input', updateRowFromComponents);
+    assignInput.addEventListener('input', updateRowFromComponents);
+    intInput.addEventListener('input', () => {
+      intInput.dataset.override = '1';
+      updateRowCalc();
+    });
     extInput.addEventListener('input', updateRowCalc);
     credInput.addEventListener('input', recalculateOverallSGPA);
     attInput.addEventListener('input', recalculateOverallSGPA);
@@ -540,6 +598,7 @@ document.addEventListener('DOMContentLoaded', function () {
     let totalCredits = 0;
     let earnedPoints = 0;
     let totalAtt = 0;
+    let totalInt = 0;
     let hasArrear = false;
 
     rows.forEach(r => {
@@ -553,6 +612,7 @@ document.addEventListener('DOMContentLoaded', function () {
       totalCredits += credits;
       earnedPoints += (credits * gr.points);
       totalAtt += att;
+      totalInt += iVal;
 
       if (gr.points === 0 || tot < 45) {
         hasArrear = true;
@@ -562,9 +622,11 @@ document.addEventListener('DOMContentLoaded', function () {
     const count = rows.length;
     const sgpa = totalCredits > 0 ? (earnedPoints / totalCredits).toFixed(2) : '0.00';
     const avgAtt = count > 0 ? (totalAtt / count).toFixed(1) : '0.0';
+    const avgInt = count > 0 ? (totalInt / count).toFixed(1) : '0.0';
 
     const elCount = document.getElementById('stat-subject-count');
     const elCred = document.getElementById('stat-total-credits');
+    const elInt = document.getElementById('stat-avg-internal');
     const elPts = document.getElementById('stat-earned-pts');
     const elAtt = document.getElementById('stat-avg-att');
     const elSgpa = document.getElementById('stat-projected-sgpa');
@@ -572,6 +634,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     if (elCount) elCount.textContent = count;
     if (elCred) elCred.textContent = totalCredits;
+    if (elInt) elInt.textContent = `${avgInt} / 40`;
     if (elPts) elPts.textContent = earnedPoints;
     if (elAtt) elAtt.textContent = avgAtt + '%';
     if (elSgpa) elSgpa.textContent = `${sgpa} / 10.0`;
@@ -593,13 +656,47 @@ document.addEventListener('DOMContentLoaded', function () {
     }
   }
 
-  function loadCurriculumForSelection() {
+  async function loadCurriculumForSelection() {
     if (!curriculumTbody) return;
     const selectedDept = (marksDeptSelect ? marksDeptSelect.value : '') || 'AI & DS';
     const normDept = normalizeDeptName(selectedDept);
     const sem = semNoSelect ? (parseInt(semNoSelect.value) || 5) : 5;
+    const studentId = marksStudentSelect ? marksStudentSelect.value : '';
+    const statusLabel = document.getElementById('savedMarksStatus');
 
     curriculumTbody.innerHTML = '';
+
+    // Check if student already has saved marks for this semester
+    if (studentId) {
+      if (statusLabel) statusLabel.textContent = 'Loading saved marks...';
+      try {
+        const res = await fetch(`/api/staff/student-marks/${encodeURIComponent(studentId)}?sem=${sem}`);
+        if (res.ok) {
+          const data = await res.json();
+          const saved = data.sem_marks || [];
+          if (saved.length > 0) {
+            saved.forEach(m => {
+              createSubjectRow(
+                m.subject_code || '',
+                m.subject_name || '',
+                m.credits || 3,
+                m.iat1 ?? 40.0,
+                m.iat2 ?? 40.0,
+                m.mcq ?? 16.0,
+                m.assignment ?? 16.0,
+                m.internal_marks ?? null,
+                m.external_marks ?? 48.0,
+                m.attendance ?? 88.0
+              );
+            });
+            if (statusLabel) statusLabel.textContent = `Loaded ${saved.length} saved courses for Sem ${sem}`;
+            return;
+          }
+        }
+      } catch (e) {
+        // Fallback to curriculum defaults
+      }
+    }
 
     const deptCourses = (CURRICULUM_DATA[normDept] && CURRICULUM_DATA[normDept][sem])
       || (CURRICULUM_DATA["AI & DS"][sem])
@@ -612,8 +709,9 @@ document.addEventListener('DOMContentLoaded', function () {
       ];
 
     deptCourses.forEach(c => {
-      createSubjectRow(c.code, c.name, c.credits, 32.0, 48.0, 88.0);
+      createSubjectRow(c.code, c.name, c.credits, 40.0, 40.0, 16.0, 16.0, null, 48.0, 88.0);
     });
+    if (statusLabel) statusLabel.textContent = `Loaded ${deptCourses.length} curriculum courses for Sem ${sem}`;
   }
 
   if (marksDeptSelect) {
@@ -652,14 +750,14 @@ document.addEventListener('DOMContentLoaded', function () {
 
   if (btnAddSubjectRow) {
     btnAddSubjectRow.addEventListener('click', () => {
-      createSubjectRow('', '', 3, 30.0, 45.0, 85.0);
+      createSubjectRow('', '', 3, 38.0, 38.0, 15.0, 15.0, null, 45.0, 85.0);
     });
   }
 
   if (btnClearCurriculum) {
     btnClearCurriculum.addEventListener('click', () => {
       curriculumTbody.innerHTML = '';
-      createSubjectRow('', '', 3, 30.0, 45.0, 85.0);
+      createSubjectRow('', '', 3, 38.0, 38.0, 15.0, 15.0, null, 45.0, 85.0);
       recalculateOverallSGPA();
     });
   }
@@ -667,7 +765,7 @@ document.addEventListener('DOMContentLoaded', function () {
   if (marksForm) {
     marksForm.addEventListener('submit', function (e) {
       if (!marksStudentSelect || !marksStudentSelect.value) {
-        alert('Please select a target student first.');
+        if (window.showToast) window.showToast('Please select a target student first.', 'warning');
         if (marksStudentSelect) marksStudentSelect.focus();
         e.preventDefault();
         return;
@@ -675,7 +773,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
       const rows = Array.from(curriculumTbody.querySelectorAll('.curriculum-row'));
       if (rows.length === 0) {
-        alert('Please add at least one subject row.');
+        if (window.showToast) window.showToast('Please add at least one subject row.', 'warning');
         e.preventDefault();
         return;
       }
@@ -687,12 +785,17 @@ document.addEventListener('DOMContentLoaded', function () {
         const code = (r.querySelector('.sub-code').value || '').trim();
         const name = (r.querySelector('.sub-name').value || '').trim();
         const credits = parseInt(r.querySelector('.sub-credits').value) || 3;
+        const iat1 = parseFloat(r.querySelector('.sub-iat1').value) || 0;
+        const iat2 = parseFloat(r.querySelector('.sub-iat2').value) || 0;
+        const mcq = parseFloat(r.querySelector('.sub-mcq').value) || 0;
+        const assignment = parseFloat(r.querySelector('.sub-assign').value) || 0;
         const internal = parseFloat(r.querySelector('.sub-internal').value) || 0;
+        const internalOverride = r.querySelector('.sub-internal').dataset.override === '1';
         const external = parseFloat(r.querySelector('.sub-external').value) || 0;
         const attendance = parseFloat(r.querySelector('.sub-attendance').value) || 85;
 
         if (!code || !name) {
-          alert(`Row #${idx + 1}: Subject Code and Subject Title are required.`);
+          if (window.showToast) window.showToast(`Row #${idx + 1}: Subject Code and Subject Title are required.`, 'error');
           valid = false;
           return;
         }
@@ -704,7 +807,12 @@ document.addEventListener('DOMContentLoaded', function () {
           subject_code: code,
           subject_name: name,
           credits: credits,
+          iat1: iat1,
+          iat2: iat2,
+          mcq: mcq,
+          assignment: assignment,
           internal_marks: internal,
+          internal_override: internalOverride,
           external_marks: external,
           total_marks: tot,
           grade: gr.grade,

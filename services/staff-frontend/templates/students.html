@@ -17,6 +17,9 @@
     </div>
     <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
       <span id="record-count-badge" class="badge-status badge-good">{{ students|length }} of {{ students|length }} students</span>
+      <button type="button" id="btn-export-students-csv" class="btn-apple btn-secondary-apple btn-sm" onclick="exportDirectoryCsv()">
+        <i data-lucide="download"></i> Export CSV
+      </button>
       <button type="button" id="btn-open-add-student" class="btn-apple btn-primary-apple btn-sm">
         <i data-lucide="user-plus"></i> Add Student
       </button>
@@ -89,6 +92,7 @@
         <option value="dept">Department</option>
         <option value="batch">Batch / Year</option>
         <option value="attendance">Attendance</option>
+        <option value="internal">Internal (/40)</option>
         <option value="marks">Marks Avg</option>
         <option value="status">Risk Status</option>
       </select>
@@ -112,10 +116,11 @@
         <tr>
           <th class="sortable-th" data-col="id">Register No. <span class="sort-indicator">▲</span></th>
           <th class="sortable-th" data-col="name">Student Name <span class="sort-indicator">⇅</span></th>
-          <th>Email Address</th>
+          <th>Contact &amp; Parent WA</th>
           <th class="sortable-th" data-col="dept">Department <span class="sort-indicator">⇅</span></th>
           <th class="sortable-th" data-col="batch">Batch / Year <span class="sort-indicator">⇅</span></th>
           <th class="sortable-th" data-col="attendance" style="text-align:right;">Attendance <span class="sort-indicator">⇅</span></th>
+          <th class="sortable-th" data-col="internal" style="text-align:right;">Internal (/40) <span class="sort-indicator">⇅</span></th>
           <th class="sortable-th" data-col="marks" style="text-align:right;">Marks Avg <span class="sort-indicator">⇅</span></th>
           <th class="sortable-th" data-col="status" style="text-align:center;">Standing <span class="sort-indicator">⇅</span></th>
           <th style="text-align:right; min-width:180px;">Actions</th>
@@ -130,9 +135,14 @@
             data-dept="{{ s.get('Department', '')|lower }}"
             data-batch="{{ (s.get('Batch') or s.get('Year') or '')|lower }}"
             data-attendance="{{ s.get('Attendance', 0) }}"
+            data-internal="{{ s.get('Internal Marks', 0) }}"
+            data-iat1="{{ s.get('IAT 1', 0) }}"
+            data-iat2="{{ s.get('IAT 2', 0) }}"
+            data-mcq="{{ s.get('MCQ', 0) }}"
             data-marks="{{ s.get('Marks', 0) }}"
             data-assignment="{{ s.get('Assignment', 0) }}"
             data-phone="{{ s.get('Phone', '') }}"
+            data-parent-phone="{{ s.get('Parent Phone', '') }}"
             data-status="{{ s.get('Status', 'Good')|lower }}">
           <td style="font-weight:700; color:var(--color-accent); font-family:monospace; font-size:13px;">
             {{ s.get('Student ID') }}
@@ -140,8 +150,17 @@
           <td style="font-weight:600; color:var(--text-primary);">
             {{ s.get('Name') }}
           </td>
-          <td style="color:var(--text-secondary); font-size:13px;">
-            {{ s.get('Email') }}
+          <td style="color:var(--text-secondary); font-size:12px;">
+            <div>{{ s.get('Email') }}</div>
+            {% if s.get('Parent Phone') %}
+              <div style="margin-top:3px;">
+                <span class="badge-status badge-whatsapp" style="font-size:10px; padding:2px 7px;">
+                  WA: {{ s.get('Parent Phone') }}
+                </span>
+              </div>
+            {% else %}
+              <div style="font-size:10px; color:var(--text-muted); margin-top:2px;">No Parent WA</div>
+            {% endif %}
           </td>
           <td>
             <span class="badge-status" style="background:#F1F5F9; color:var(--text-primary); font-size:11px; padding:3px 8px; border-radius:6px; font-weight:600;">
@@ -155,6 +174,12 @@
           </td>
           <td style="text-align:right; font-weight:700; color:{{ 'var(--color-risk)' if s.get('Attendance', 0)|float < 75 else ('var(--color-warning)' if s.get('Attendance', 0)|float < 85 else 'var(--color-good)') }};">
             {{ "%.1f"|format(s.get('Attendance', 0)|float) }}%
+          </td>
+          <td style="text-align:right;">
+            <div style="font-weight:700; color:var(--color-accent);">{{ "%.1f"|format(s.get('Internal Marks', 0)|float) }}/40</div>
+            <div style="font-size:10px; color:var(--text-muted);">
+              I1:{{ "%.0f"|format(s.get('IAT 1', 0)|float) }} &bull; I2:{{ "%.0f"|format(s.get('IAT 2', 0)|float) }} &bull; M:{{ "%.0f"|format(s.get('MCQ', 0)|float) }}
+            </div>
           </td>
           <td style="text-align:right; font-weight:700; color:{{ 'var(--color-risk)' if s.get('Marks', 0)|float < 50 else ('var(--color-warning)' if s.get('Marks', 0)|float < 65 else 'var(--text-primary)') }};">
             {{ "%.1f"|format(s.get('Marks', 0)|float) }}
@@ -177,9 +202,14 @@
                     data-dept="{{ s.get('Department') }}"
                     data-batch="{{ s.get('Batch') or s.get('Year') }}"
                     data-phone="{{ s.get('Phone', '') }}"
+                    data-parent-phone="{{ s.get('Parent Phone', '') }}"
                     data-attendance="{{ s.get('Attendance', 0.0) }}"
                     data-marks="{{ s.get('Marks', 0.0) }}"
                     data-assignment="{{ s.get('Assignment', 0.0) }}"
+                    data-iat1="{{ s.get('IAT 1', 0.0) }}"
+                    data-iat2="{{ s.get('IAT 2', 0.0) }}"
+                    data-mcq="{{ s.get('MCQ', 0.0) }}"
+                    data-internal="{{ s.get('Internal Marks', 0.0) }}"
                     title="Edit student profile">
               <i data-lucide="edit-3"></i> Edit
             </button>
@@ -254,9 +284,15 @@
         </div>
       </div>
 
-      <div class="form-group">
-        <label class="form-label" for="add_student_phone">Phone Number</label>
-        <input id="add_student_phone" name="phone" class="form-input" placeholder="+91 XXXXX XXXXX" maxlength="30">
+      <div class="form-row-2">
+        <div class="form-group">
+          <label class="form-label" for="add_student_phone">Student Phone</label>
+          <input id="add_student_phone" name="phone" class="form-input" placeholder="+91 XXXXX XXXXX" maxlength="30">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="add_parent_phone">Parent WhatsApp Number *</label>
+          <input id="add_parent_phone" name="parent_phone" class="form-input" placeholder="+91 98XXX XXXXX" maxlength="30">
+        </div>
       </div>
 
       <div class="form-row-2">
@@ -304,7 +340,26 @@
         </div>
         <div class="form-group">
           <label class="form-label" for="add_student_assignment">Assignment %</label>
-          <input id="add_student_assignment" type="number" name="assignment" class="form-input" min="0" max="100" step="0.1" placeholder="0.0">
+          <input id="add_student_assignment" type="number" name="assignment" class="form-input" min="0" max="100" step="0.1" placeholder="0.0" oninput="syncAddInternal()">
+        </div>
+      </div>
+
+      <div class="form-row-4">
+        <div class="form-group">
+          <label class="form-label" for="add_iat1">IAT 1 (/50)</label>
+          <input id="add_iat1" type="number" name="iat1" class="form-input" min="0" max="50" step="0.5" placeholder="0" oninput="syncAddInternal()">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="add_iat2">IAT 2 (/50)</label>
+          <input id="add_iat2" type="number" name="iat2" class="form-input" min="0" max="50" step="0.5" placeholder="0" oninput="syncAddInternal()">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="add_mcq">MCQ (/20)</label>
+          <input id="add_mcq" type="number" name="mcq" class="form-input" min="0" max="20" step="0.5" placeholder="0" oninput="syncAddInternal()">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="add_internal">Internal (/40)</label>
+          <input id="add_internal" type="number" name="internal_marks" class="form-input" min="0" max="40" step="0.1" placeholder="Auto">
         </div>
       </div>
 
@@ -346,14 +401,18 @@
         <input id="edit_name" name="name" class="form-input" maxlength="100" required>
       </div>
 
-      <div class="form-row-2">
+      <div class="form-row-3">
         <div class="form-group">
-          <label class="form-label" for="edit_email">Email Address *</label>
+          <label class="form-label" for="edit_email">Student Email *</label>
           <input id="edit_email" type="email" name="email" class="form-input" maxlength="100" required>
         </div>
         <div class="form-group">
-          <label class="form-label" for="edit_phone">Phone Number</label>
+          <label class="form-label" for="edit_phone">Student Phone</label>
           <input id="edit_phone" name="phone" class="form-input" maxlength="30">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="edit_parent_phone">Parent WhatsApp</label>
+          <input id="edit_parent_phone" name="parent_phone" class="form-input" placeholder="+91 98XXX XXXXX" maxlength="30">
         </div>
       </div>
 
@@ -402,7 +461,26 @@
         </div>
         <div class="form-group">
           <label class="form-label" for="edit_assignment">Assignment % *</label>
-          <input id="edit_assignment" type="number" name="assignment" class="form-input" min="0" max="100" step="0.1" required>
+          <input id="edit_assignment" type="number" name="assignment" class="form-input" min="0" max="100" step="0.1" required oninput="syncEditInternal()">
+        </div>
+      </div>
+
+      <div class="form-row-4">
+        <div class="form-group">
+          <label class="form-label" for="edit_iat1">IAT 1 (/50)</label>
+          <input id="edit_iat1" type="number" name="iat1" class="form-input" min="0" max="50" step="0.5" oninput="syncEditInternal()">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="edit_iat2">IAT 2 (/50)</label>
+          <input id="edit_iat2" type="number" name="iat2" class="form-input" min="0" max="50" step="0.5" oninput="syncEditInternal()">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="edit_mcq">MCQ (/20)</label>
+          <input id="edit_mcq" type="number" name="mcq" class="form-input" min="0" max="20" step="0.5" oninput="syncEditInternal()">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="edit_internal">Internal (/40)</label>
+          <input id="edit_internal" type="number" name="internal_marks" class="form-input" min="0" max="40" step="0.1">
         </div>
       </div>
 
@@ -474,7 +552,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // Sort visible rows
     visibleRows.sort((a, b) => {
       let valA, valB;
-      if (sortField === 'attendance' || sortField === 'marks') {
+      if (sortField === 'attendance' || sortField === 'marks' || sortField === 'internal') {
         valA = parseFloat(a.getAttribute(`data-${sortField}`)) || 0;
         valB = parseFloat(b.getAttribute(`data-${sortField}`)) || 0;
         return sortAscending ? valA - valB : valB - valA;
@@ -603,18 +681,28 @@ document.addEventListener('DOMContentLoaded', function () {
     const dept = btn.getAttribute('data-dept');
     const batch = btn.getAttribute('data-batch');
     const phone = btn.getAttribute('data-phone') || '';
+    const parentPhone = btn.getAttribute('data-parent-phone') || '';
     const att = btn.getAttribute('data-attendance') || '0.0';
     const marks = btn.getAttribute('data-marks') || '0.0';
     const ass = btn.getAttribute('data-assignment') || '0.0';
+    const iat1 = btn.getAttribute('data-iat1') || '0.0';
+    const iat2 = btn.getAttribute('data-iat2') || '0.0';
+    const mcq = btn.getAttribute('data-mcq') || '0.0';
+    const internal = btn.getAttribute('data-internal') || '0.0';
 
     document.getElementById('edit_student_id').value = sId;
     document.getElementById('edit_student_id_disp').value = sId;
     document.getElementById('edit_name').value = name;
     document.getElementById('edit_email').value = email;
     document.getElementById('edit_phone').value = phone;
+    document.getElementById('edit_parent_phone').value = parentPhone;
     document.getElementById('edit_attendance').value = parseFloat(att).toFixed(1);
     document.getElementById('edit_marks').value = parseFloat(marks).toFixed(1);
     document.getElementById('edit_assignment').value = parseFloat(ass).toFixed(1);
+    document.getElementById('edit_iat1').value = parseFloat(iat1).toFixed(1);
+    document.getElementById('edit_iat2').value = parseFloat(iat2).toFixed(1);
+    document.getElementById('edit_mcq').value = parseFloat(mcq).toFixed(1);
+    document.getElementById('edit_internal').value = parseFloat(internal).toFixed(1);
 
     // Select matching department or add option if missing
     const deptSelect = document.getElementById('edit_department');
@@ -683,5 +771,72 @@ document.addEventListener('DOMContentLoaded', function () {
   // Initial sort & filter run
   applyFiltersAndSort();
 });
+
+function computeInternalScore(iat1, iat2, mcq, assPct) {
+  const c1 = Math.min(50, Math.max(0, parseFloat(iat1) || 0));
+  const c2 = Math.min(50, Math.max(0, parseFloat(iat2) || 0));
+  const cm = Math.min(20, Math.max(0, parseFloat(mcq) || 0));
+  const ca = Math.min(20, Math.max(0, ((parseFloat(assPct) || 0) / 100) * 20));
+  return (((c1 / 50) * 12) + ((c2 / 50) * 12) + ((cm / 20) * 8) + ((ca / 20) * 8)).toFixed(1);
+}
+
+function syncAddInternal() {
+  const out = document.getElementById('add_internal');
+  if (!out) return;
+  out.value = computeInternalScore(
+    document.getElementById('add_iat1')?.value,
+    document.getElementById('add_iat2')?.value,
+    document.getElementById('add_mcq')?.value,
+    document.getElementById('add_student_assignment')?.value
+  );
+}
+
+function syncEditInternal() {
+  const out = document.getElementById('edit_internal');
+  if (!out) return;
+  out.value = computeInternalScore(
+    document.getElementById('edit_iat1')?.value,
+    document.getElementById('edit_iat2')?.value,
+    document.getElementById('edit_mcq')?.value,
+    document.getElementById('edit_assignment')?.value
+  );
+}
+
+function exportDirectoryCsv() {
+  const visible = Array.from(document.querySelectorAll('#students-dir-tbody .student-dir-row'))
+    .filter(r => r.style.display !== 'none');
+  if (!visible.length) {
+    if (window.showToast) window.showToast('No visible student records to export.', 'warning');
+    return;
+  }
+  const headers = ['Student ID', 'Name', 'Email', 'Parent WhatsApp', 'Department', 'Batch', 'Attendance %', 'IAT 1 (/50)', 'IAT 2 (/50)', 'MCQ (/20)', 'Assignment %', 'Internal (/40)', 'Marks Avg', 'Status'];
+  const lines = [headers.join(',')];
+  visible.forEach(r => {
+    const cells = r.querySelectorAll('td');
+    const rowVals = [
+      (cells[0]?.textContent || '').trim(),
+      (cells[1]?.textContent || '').trim(),
+      r.getAttribute('data-email') || '',
+      r.getAttribute('data-parent-phone') || '',
+      (cells[3]?.textContent || '').trim(),
+      (cells[4]?.textContent || '').trim(),
+      r.getAttribute('data-attendance') || '0',
+      r.getAttribute('data-iat1') || '0',
+      r.getAttribute('data-iat2') || '0',
+      r.getAttribute('data-mcq') || '0',
+      r.getAttribute('data-assignment') || '0',
+      r.getAttribute('data-internal') || '0',
+      r.getAttribute('data-marks') || '0',
+      r.getAttribute('data-status') || ''
+    ].map(v => `"${String(v).replace(/"/g, '""')}"`);
+    lines.push(rowVals.join(','));
+  });
+  const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'edusense_students_directory.csv';
+  a.click();
+  if (window.showToast) window.showToast(`Exported ${visible.length} students to CSV.`, 'success');
+}
 </script>
 {% endblock %}

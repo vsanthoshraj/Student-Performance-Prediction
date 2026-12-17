@@ -23,6 +23,10 @@ class EmailService:
         att = student.get('Attendance', 0)
         marks = student.get('Marks', 0)
         ass = student.get('Assignment', 0)
+        iat1 = student.get('IAT 1', student.get('iat1', 0))
+        iat2 = student.get('IAT 2', student.get('iat2', 0))
+        mcq = student.get('MCQ', student.get('mcq', 0))
+        internal_marks = student.get('Internal Marks', student.get('internal_marks', 0))
 
         status = student.get('Status', 'At Risk')
         reasons = student.get('Reasons', [])
@@ -30,15 +34,26 @@ class EmailService:
 
         reasons_formatted = "\n".join([f"  • {r}" for r in reasons]) if reasons else "  • Critical academic performance, arrears, or attendance deficit identified."
 
+        def _apply_vars(tpl: str) -> str:
+            return (
+                tpl.replace('{student_name}', name)
+                .replace('{student_id}', s_id)
+                .replace('{department}', dept)
+                .replace('{status}', status)
+                .replace('{attendance}', str(att))
+                .replace('{marks}', str(marks))
+                .replace('{assignment}', str(ass))
+                .replace('{iat1}', str(iat1))
+                .replace('{iat2}', str(iat2))
+                .replace('{mcq}', str(mcq))
+                .replace('{internal_marks}', str(internal_marks))
+                .replace('{reasons}', reasons_formatted)
+                .replace('{recommendation}', recommendation)
+            )
+
         # Apply configurable subject template if present
         if self.alert_subject_template:
-            subject = self.alert_subject_template\
-                .replace('{student_name}', name)\
-                .replace('{student_id}', s_id)\
-                .replace('{department}', dept)\
-                .replace('{status}', status)\
-                .replace('{attendance}', str(att))\
-                .replace('{marks}', str(marks))
+            subject = _apply_vars(self.alert_subject_template)
         else:
             if status == 'At Risk':
                 subject = f"[CRITICAL AT-RISK ALERT] Immediate Academic Intervention Required — {name} ({s_id})"
@@ -47,16 +62,7 @@ class EmailService:
 
         # Apply configurable body template if present
         if self.alert_body_template:
-            body = self.alert_body_template\
-                .replace('{student_name}', name)\
-                .replace('{student_id}', s_id)\
-                .replace('{department}', dept)\
-                .replace('{attendance}', str(att))\
-                .replace('{marks}', str(marks))\
-                .replace('{assignment}', str(ass))\
-                .replace('{status}', status)\
-                .replace('{reasons}', reasons_formatted)\
-                .replace('{recommendation}', recommendation)
+            body = _apply_vars(self.alert_body_template)
         else:
             body = f"""Dear {name},
 
@@ -67,6 +73,7 @@ ACADEMIC STATUS EVALUATION:
 Student Register ID: {s_id}
 Student Name       : {name}
 Attendance Score   : {att}%
+Internal Marks     : {internal_marks}/40 (IAT 1: {iat1}/50, IAT 2: {iat2}/50, MCQ: {mcq}/20)
 Academic Marks Avg : {marks}/100
 Risk Standing      : {status.upper()}
 

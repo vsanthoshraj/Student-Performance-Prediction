@@ -178,3 +178,49 @@ class TestStaffAPI:
         res = staff_client.post('/api/v1/staff/chat', json={'query': ''})
         assert res.status_code == 200
         assert 'valid question' in res.get_json()['answer'].lower()
+
+    @patch('requests.get')
+    def test_parent_whatsapp_alert_single_and_bulk(self, mock_get, staff_client):
+        mock_resp = MagicMock()
+        mock_resp.status_code = 200
+        mock_resp.json.return_value = {
+            'students': [
+                {
+                    'Student ID': '951323243005',
+                    'Name': 'Eshwar V',
+                    'Email': 'eshwar.v@jacsi.edu.in',
+                    'Parent Phone': '+91 94430 11005',
+                    'Department': 'AI & DS',
+                    'Attendance': 54.0,
+                    'Marks': 42.0,
+                    'Assignment': 48.0,
+                    'IAT 1': 18.0,
+                    'IAT 2': 16.0,
+                    'MCQ': 8.0,
+                    'Internal Marks': 15.2
+                }
+            ]
+        }
+        mock_get.return_value = mock_resp
+
+        # Single parent WhatsApp alert
+        wa_res = staff_client.post('/api/v1/staff/send-parent-whatsapp', json={'student_id': '951323243005'})
+        assert wa_res.status_code == 200
+        wa_data = wa_res.get_json()
+        assert wa_data['success'] is True
+        assert 'https://wa.me/919443011005?text=' in wa_data['whatsapp_url']
+        assert '15.2/40' in wa_data['text']
+
+        # Bulk parent WhatsApp alert
+        bulk_res = staff_client.post('/api/v1/staff/send-bulk-parent-whatsapp')
+        assert bulk_res.status_code == 200
+        b_data = bulk_res.get_json()
+        assert b_data['success'] is True
+        assert b_data['succeeded'] == 1
+
+        # Verify alerts endpoint includes whatsapp_url and logged entries
+        alerts_res = staff_client.get('/api/v1/staff/alerts')
+        assert alerts_res.status_code == 200
+        a_data = alerts_res.get_json()
+        assert a_data['students'][0]['whatsapp_url'].startswith('https://wa.me/')
+        assert any(l.get('channel') == 'WhatsApp' for l in a_data['logs'])

@@ -44,16 +44,16 @@ VALUES
 ('staff', 'staff123', 'staff', NULL, 'Faculty Mentor', 'staff@college.edu'),
 ('staff@college.edu', 'staff123', 'staff', NULL, 'G. Alisha Evangeline, AP/ADS', 'alisha@college.edu'),
 ('faculty', 'faculty123', 'staff', NULL, 'Faculty In-Charge', 'faculty@college.edu'),
-('21ad001', '15-05-2005', 'student', '21ad001', 'Aarav Sharma', 'aarav.sharma@jacsi.edu.in'),
-('21ad002', '22-08-2005', 'student', '21ad002', 'Bhavya Nair', 'bhavya.nair@jacsi.edu.in'),
-('21ad003', '10-12-2004', 'student', '21ad003', 'Chandran R', 'chandran.r@jacsi.edu.in'),
-('21ad004', '05-03-2005', 'student', '21ad004', 'Divya Prakash', 'divya.p@jacsi.edu.in'),
-('21ad005', '18-11-2004', 'student', '21ad005', 'Eshwar V', 'eshwar.v@jacsi.edu.in'),
-('951323243001', '15-05-2005', 'student', '951323243001', 'Aarav Sharma', 'aarav.sharma@jacsi.edu.in'),
-('951323243002', '22-08-2005', 'student', '951323243002', 'Bhavya Nair', 'bhavya.nair@jacsi.edu.in'),
-('951323243003', '10-12-2004', 'student', '951323243003', 'Chandran R', 'chandran.r@jacsi.edu.in'),
-('951323243004', '05-03-2005', 'student', '951323243004', 'Divya Prakash', 'divya.p@jacsi.edu.in'),
-('951323243005', '18-11-2004', 'student', '951323243005', 'Eshwar V', 'eshwar.v@jacsi.edu.in')
+('21ad001', '21ad001', 'student', '21ad001', 'Aarav Sharma', 'aarav.sharma@jacsi.edu.in'),
+('21ad002', '21ad002', 'student', '21ad002', 'Bhavya Nair', 'bhavya.nair@jacsi.edu.in'),
+('21ad003', '21ad003', 'student', '21ad003', 'Chandran R', 'chandran.r@jacsi.edu.in'),
+('21ad004', '21ad004', 'student', '21ad004', 'Divya Prakash', 'divya.p@jacsi.edu.in'),
+('21ad005', '21ad005', 'student', '21ad005', 'Eshwar V', 'eshwar.v@jacsi.edu.in'),
+('951323243001', '951323243001', 'student', '951323243001', 'Aarav Sharma', 'aarav.sharma@jacsi.edu.in'),
+('951323243002', '951323243002', 'student', '951323243002', 'Bhavya Nair', 'bhavya.nair@jacsi.edu.in'),
+('951323243003', '951323243003', 'student', '951323243003', 'Chandran R', 'chandran.r@jacsi.edu.in'),
+('951323243004', '951323243004', 'student', '951323243004', 'Divya Prakash', 'divya.p@jacsi.edu.in'),
+('951323243005', '951323243005', 'student', '951323243005', 'Eshwar V', 'eshwar.v@jacsi.edu.in')
 ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `password` = VALUES(`password`);
 
 INSERT INTO `service_accounts` (`service_name`, `api_key`, `secret_key`, `description`)

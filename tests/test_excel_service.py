@@ -83,3 +83,34 @@ class TestExcelService:
         records, err = ExcelService.parse_excel("/path/to/nowhere/fake.xlsx")
         assert records is None
         assert "File not found" in err
+
+    def test_parse_excel_with_parent_phone_and_internal_components(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            file_path = os.path.join(tmpdir, "detailed_sem5.xlsx")
+            students = [
+                {
+                    'Student ID': '951326243010',
+                    'Name': 'Karthik S',
+                    'Email': 'karthik@jacsi.edu.in',
+                    'Parent Phone': '+91 98765 44321',
+                    'Department': 'AI & DS',
+                    'Year': 'III Year',
+                    'Batch': '2026-2030',
+                    'Attendance': 88.0,
+                    'Marks': 84.0,
+                    'Assignment': 80.0,
+                    'IAT 1 (/50)': 45.0,
+                    'IAT 2 (/50)': 45.0,
+                    'MCQ (/20)': 18.0
+                }
+            ]
+            ExcelService.generate_semester_excel_template(file_path, sem_no=5, batch="2026-2030", students=students)
+            records, sem_map, err = ExcelService.parse_semester_excel(file_path, sem_no=5)
+            assert err is None
+            assert len(records) == 1
+            assert records[0]['Parent Phone'] == '+91 98765 44321'
+            assert records[0]['IAT 1'] == 45.0
+            assert records[0]['IAT 2'] == 45.0
+            assert records[0]['MCQ'] == 18.0
+            assert records[0]['Internal Marks'] > 30.0
+            assert sem_map['951326243010']['subjects'][0]['iat1'] == 45.0

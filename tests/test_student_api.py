@@ -171,3 +171,47 @@ class TestStudentAPI:
         # Verify profile is now 404
         prof_res = student_client.get(f'/api/v1/student/profile/{s_id}')
         assert prof_res.status_code == 404
+
+    def test_enter_marks_with_iat1_iat2_mcq_assignment_and_parent_phone(self, student_client):
+        s_id = '951323243778'
+        add_res = student_client.post('/api/v1/student/add-single', json={
+            'student_id': s_id,
+            'name': 'Meena R',
+            'email': 'meena.r@jacsi.edu.in',
+            'parent_phone': '+91 98765 11223',
+            'department': 'Artificial Intelligence & Data Science',
+            'year': 'III Year'
+        })
+        assert add_res.status_code == 200
+
+        marks_res = student_client.post('/api/v1/student/enter-marks', json={
+            'student_id': s_id,
+            'sem_no': 5,
+            'subjects': [
+                {
+                    'subject_code': 'AD3501',
+                    'subject_name': 'Deep Learning',
+                    'credits': 3,
+                    'iat1': 50.0,
+                    'iat2': 50.0,
+                    'mcq': 20.0,
+                    'assignment': 20.0,
+                    'external_marks': 52.0,
+                    'attendance': 91.0
+                }
+            ]
+        })
+        assert marks_res.status_code == 200
+        assert marks_res.get_json()['success'] is True
+
+        prof_res = student_client.get(f'/api/v1/student/profile/{s_id}?sem=5')
+        assert prof_res.status_code == 200
+        pdata = prof_res.get_json()
+        assert pdata['student']['Parent Phone'] == '+91 98765 11223'
+        assert pdata['student']['Internal Marks'] == 40.0
+        assert pdata['sem_marks'][0]['iat1'] == 50.0
+        assert pdata['sem_marks'][0]['iat2'] == 50.0
+        assert pdata['sem_marks'][0]['mcq'] == 20.0
+        assert pdata['sem_marks'][0]['assignment'] == 20.0
+        assert pdata['sem_marks'][0]['internal_marks'] == 40.0
+        assert pdata['sem_marks'][0]['total_marks'] == 92.0

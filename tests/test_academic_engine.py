@@ -103,3 +103,21 @@ class TestAcademicEngine:
         res = AcademicEngine.calculate_cgpa([])
         assert res['cgpa'] == 0.0
         assert res['standing'] == 'Not Enrolled'
+
+    def test_compute_internal_marks_scale(self):
+        # Max scores: IAT1=50(12), IAT2=50(12), MCQ=20(8), Assignment=20(8) => 40.0
+        assert AcademicEngine.compute_internal_marks(50, 50, 20, 20) == 40.0
+        # Half scores: 25(6) + 25(6) + 10(4) + 10(4) => 20.0
+        assert AcademicEngine.compute_internal_marks(25, 25, 10, 10) == 20.0
+        # Clamping out-of-range inputs
+        assert AcademicEngine.compute_internal_marks(999, 999, 999, 999) == 40.0
+        assert AcademicEngine.compute_internal_marks(-5, -1, -2, -3) == 0.0
+
+    def test_calculate_sgpa_auto_computes_internal_from_components(self):
+        subjects = [
+            {'subject_code': 'AD3501', 'iat1': 50, 'iat2': 50, 'mcq': 20, 'assignment': 20, 'external_marks': 50, 'credits': 3}
+        ]
+        res = AcademicEngine.calculate_sgpa(subjects)
+        assert res['subjects'][0]['internal_marks'] == 40.0
+        assert res['subjects'][0]['total_marks'] == 90.0
+        assert res['subjects'][0]['grade'] == 'O'

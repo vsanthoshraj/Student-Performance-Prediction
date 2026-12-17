@@ -16,9 +16,15 @@ CREATE TABLE IF NOT EXISTS `students` (
     `year` VARCHAR(50) NOT NULL,
     `batch` VARCHAR(50) DEFAULT '',
     `phone` VARCHAR(30) DEFAULT '',
+    `parent_phone` VARCHAR(30) DEFAULT '',
+    `parent_email` VARCHAR(100) DEFAULT '',
     `attendance` FLOAT DEFAULT 0.0,
     `marks` FLOAT DEFAULT 0.0,
     `assignment` FLOAT DEFAULT 0.0,
+    `iat1` FLOAT DEFAULT 0.0,
+    `iat2` FLOAT DEFAULT 0.0,
+    `mcq` FLOAT DEFAULT 0.0,
+    `internal_marks` FLOAT DEFAULT 0.0,
     `cgpa` FLOAT DEFAULT 0.0,
     `status` VARCHAR(20) DEFAULT 'Good', -- 'Good', 'Warning', 'At Risk', 'Critical'
     `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -34,6 +40,10 @@ CREATE TABLE IF NOT EXISTS `student_sem_marks` (
     `sem_no` INT NOT NULL,
     `subject_code` VARCHAR(50) NOT NULL,
     `subject_name` VARCHAR(150) NOT NULL,
+    `iat1` FLOAT DEFAULT 0.0,
+    `iat2` FLOAT DEFAULT 0.0,
+    `mcq` FLOAT DEFAULT 0.0,
+    `assignment` FLOAT DEFAULT 0.0,
     `internal_marks` FLOAT DEFAULT 0.0,
     `external_marks` FLOAT DEFAULT 0.0,
     `total_marks` FLOAT DEFAULT 0.0,
@@ -92,18 +102,18 @@ CREATE TABLE IF NOT EXISTS `student_attendance_records` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- Seed Default Students (Dual Key: Roll No & University Reg No)
-INSERT INTO `students` (`student_id`, `name`, `dob`, `email`, `department`, `year`, `batch`, `phone`, `attendance`, `marks`, `assignment`, `cgpa`, `status`)
+INSERT INTO `students` (`student_id`, `name`, `dob`, `email`, `department`, `year`, `batch`, `phone`, `parent_phone`, `parent_email`, `attendance`, `marks`, `assignment`, `iat1`, `iat2`, `mcq`, `internal_marks`, `cgpa`, `status`)
 VALUES
-('21ad001', 'Aarav Sharma', '15-05-2005', 'aarav.sharma@jacsi.edu.in', 'Artificial Intelligence & Data Science', 'III Year', '2023-2027', '+91 98765 43001', 92.5, 88.0, 90.0, 8.85, 'Good'),
-('21ad002', 'Bhavya Nair', '22-08-2005', 'bhavya.nair@jacsi.edu.in', 'Artificial Intelligence & Data Science', 'III Year', '2023-2027', '+91 98765 43002', 86.0, 79.5, 85.0, 8.10, 'Good'),
-('21ad003', 'Chandran R', '10-12-2004', 'chandran.r@jacsi.edu.in', 'Artificial Intelligence & Data Science', 'III Year', '2023-2027', '+91 98765 43003', 71.0, 58.0, 65.0, 6.40, 'Warning'),
-('21ad004', 'Divya Prakash', '05-03-2005', 'divya.p@jacsi.edu.in', 'Artificial Intelligence & Data Science', 'III Year', '2023-2027', '+91 98765 43004', 96.0, 94.0, 95.0, 9.45, 'Good'),
-('21ad005', 'Eshwar V', '18-11-2004', 'eshwar.v@jacsi.edu.in', 'Artificial Intelligence & Data Science', 'III Year', '2023-2027', '+91 98765 43005', 54.0, 42.0, 48.0, 5.10, 'At Risk'),
-('951323243001', 'Aarav Sharma', '15-05-2005', 'aarav.sharma@jacsi.edu.in', 'Artificial Intelligence & Data Science', 'III Year', '2023-2027', '+91 98765 43001', 92.5, 88.0, 90.0, 8.85, 'Good'),
-('951323243002', 'Bhavya Nair', '22-08-2005', 'bhavya.nair@jacsi.edu.in', 'Artificial Intelligence & Data Science', 'III Year', '2023-2027', '+91 98765 43002', 86.0, 79.5, 85.0, 8.10, 'Good'),
-('951323243003', 'Chandran R', '10-12-2004', 'chandran.r@jacsi.edu.in', 'Artificial Intelligence & Data Science', 'III Year', '2023-2027', '+91 98765 43003', 71.0, 58.0, 65.0, 6.40, 'Warning'),
-('951323243004', 'Divya Prakash', '05-03-2005', 'divya.p@jacsi.edu.in', 'Artificial Intelligence & Data Science', 'III Year', '2023-2027', '+91 98765 43004', 96.0, 94.0, 95.0, 9.45, 'Good'),
-('951323243005', 'Eshwar V', '18-11-2004', 'eshwar.v@jacsi.edu.in', 'Artificial Intelligence & Data Science', 'III Year', '2023-2027', '+91 98765 43005', 54.0, 42.0, 48.0, 5.10, 'At Risk')
-ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `cgpa` = VALUES(`cgpa`), `dob` = VALUES(`dob`);
+('21ad001', 'Aarav Sharma', '15-05-2005', 'aarav.sharma@jacsi.edu.in', 'Artificial Intelligence & Data Science', 'III Year', '2023-2027', '+91 98765 43001', '+91 94430 11001', 'parent.aarav@gmail.com', 92.5, 88.0, 90.0, 44.0, 45.0, 18.0, 35.8, 8.85, 'Good'),
+('21ad002', 'Bhavya Nair', '22-08-2005', 'bhavya.nair@jacsi.edu.in', 'Artificial Intelligence & Data Science', 'III Year', '2023-2027', '+91 98765 43002', '+91 94430 11002', 'parent.bhavya@gmail.com', 86.0, 79.5, 85.0, 40.0, 41.0, 16.0, 32.7, 8.10, 'Good'),
+('21ad003', 'Chandran R', '10-12-2004', 'chandran.r@jacsi.edu.in', 'Artificial Intelligence & Data Science', 'III Year', '2023-2027', '+91 98765 43003', '+91 94430 11003', 'parent.chandran@gmail.com', 71.0, 58.0, 65.0, 28.0, 29.0, 12.0, 23.7, 6.40, 'Warning'),
+('21ad004', 'Divya Prakash', '05-03-2005', 'divya.p@jacsi.edu.in', 'Artificial Intelligence & Data Science', 'III Year', '2023-2027', '+91 98765 43004', '+91 94430 11004', 'parent.divya@gmail.com', 96.0, 94.0, 95.0, 48.0, 47.0, 19.0, 38.0, 9.45, 'Good'),
+('21ad005', 'Eshwar V', '18-11-2004', 'eshwar.v@jacsi.edu.in', 'Artificial Intelligence & Data Science', 'III Year', '2023-2027', '+91 98765 43005', '+91 94430 11005', 'parent.eshwar@gmail.com', 54.0, 42.0, 48.0, 18.0, 16.0, 8.0, 15.2, 5.10, 'At Risk'),
+('951323243001', 'Aarav Sharma', '15-05-2005', 'aarav.sharma@jacsi.edu.in', 'Artificial Intelligence & Data Science', 'III Year', '2023-2027', '+91 98765 43001', '+91 94430 11001', 'parent.aarav@gmail.com', 92.5, 88.0, 90.0, 44.0, 45.0, 18.0, 35.8, 8.85, 'Good'),
+('951323243002', 'Bhavya Nair', '22-08-2005', 'bhavya.nair@jacsi.edu.in', 'Artificial Intelligence & Data Science', 'III Year', '2023-2027', '+91 98765 43002', '+91 94430 11002', 'parent.bhavya@gmail.com', 86.0, 79.5, 85.0, 40.0, 41.0, 16.0, 32.7, 8.10, 'Good'),
+('951323243003', 'Chandran R', '10-12-2004', 'chandran.r@jacsi.edu.in', 'Artificial Intelligence & Data Science', 'III Year', '2023-2027', '+91 98765 43003', '+91 94430 11003', 'parent.chandran@gmail.com', 71.0, 58.0, 65.0, 28.0, 29.0, 12.0, 23.7, 6.40, 'Warning'),
+('951323243004', 'Divya Prakash', '05-03-2005', 'divya.p@jacsi.edu.in', 'Artificial Intelligence & Data Science', 'III Year', '2023-2027', '+91 98765 43004', '+91 94430 11004', 'parent.divya@gmail.com', 96.0, 94.0, 95.0, 48.0, 47.0, 19.0, 38.0, 9.45, 'Good'),
+('951323243005', 'Eshwar V', '18-11-2004', 'eshwar.v@jacsi.edu.in', 'Artificial Intelligence & Data Science', 'III Year', '2023-2027', '+91 98765 43005', '+91 94430 11005', 'parent.eshwar@gmail.com', 54.0, 42.0, 48.0, 18.0, 16.0, 8.0, 15.2, 5.10, 'At Risk')
+ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `cgpa` = VALUES(`cgpa`), `dob` = VALUES(`dob`), `parent_phone` = VALUES(`parent_phone`), `parent_email` = VALUES(`parent_email`), `iat1` = VALUES(`iat1`), `iat2` = VALUES(`iat2`), `mcq` = VALUES(`mcq`), `internal_marks` = VALUES(`internal_marks`);
 
 

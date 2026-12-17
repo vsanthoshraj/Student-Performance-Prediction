@@ -8,6 +8,11 @@ __pycache__/
 
 # SQLite fallback database
 backend/data/edusense_fallback.db
+*.sqlite
+*.sqlite3
+
+# Pytest cache
+.pytest_cache/
 
 # Uploaded files
 backend/uploads/*.xlsx
@@ -19,3 +24,11 @@ Thumbs.db
 # IDE
 .vscode/
 .idea/
+
+# Terraform
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+*.tfvars
+tfplan
+terraform/tfplan

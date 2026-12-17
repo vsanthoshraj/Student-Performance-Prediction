@@ -123,6 +123,10 @@
           <button type="button" class="btn-apple btn-secondary-apple tag-btn" style="padding:2px 8px; font-size:11px; border-radius:6px; background:#EEF2FF; color:#4338CA; border:1px solid #C7D2FE;" data-tag="{student_id}">{student_id}</button>
           <button type="button" class="btn-apple btn-secondary-apple tag-btn" style="padding:2px 8px; font-size:11px; border-radius:6px; background:#EEF2FF; color:#4338CA; border:1px solid #C7D2FE;" data-tag="{department}">{department}</button>
           <button type="button" class="btn-apple btn-secondary-apple tag-btn" style="padding:2px 8px; font-size:11px; border-radius:6px; background:#FEF3C7; color:#92400E; border:1px solid #FDE68A;" data-tag="{attendance}">{attendance}%</button>
+          <button type="button" class="btn-apple btn-secondary-apple tag-btn" style="padding:2px 8px; font-size:11px; border-radius:6px; background:#FEF3C7; color:#92400E; border:1px solid #FDE68A;" data-tag="{internal_marks}">{internal_marks}/40</button>
+          <button type="button" class="btn-apple btn-secondary-apple tag-btn" style="padding:2px 8px; font-size:11px; border-radius:6px; background:#FEF3C7; color:#92400E; border:1px solid #FDE68A;" data-tag="{iat1}">{iat1}/50</button>
+          <button type="button" class="btn-apple btn-secondary-apple tag-btn" style="padding:2px 8px; font-size:11px; border-radius:6px; background:#FEF3C7; color:#92400E; border:1px solid #FDE68A;" data-tag="{iat2}">{iat2}/50</button>
+          <button type="button" class="btn-apple btn-secondary-apple tag-btn" style="padding:2px 8px; font-size:11px; border-radius:6px; background:#FEF3C7; color:#92400E; border:1px solid #FDE68A;" data-tag="{mcq}">{mcq}/20</button>
           <button type="button" class="btn-apple btn-secondary-apple tag-btn" style="padding:2px 8px; font-size:11px; border-radius:6px; background:#FEF3C7; color:#92400E; border:1px solid #FDE68A;" data-tag="{marks}">{marks}</button>
           <button type="button" class="btn-apple btn-secondary-apple tag-btn" style="padding:2px 8px; font-size:11px; border-radius:6px; background:#FEF3C7; color:#92400E; border:1px solid #FDE68A;" data-tag="{assignment}">{assignment}%</button>
           <button type="button" class="btn-apple btn-secondary-apple tag-btn" style="padding:2px 8px; font-size:11px; border-radius:6px; background:#FEE2E2; color:#991B1B; border:1px solid #FECACA;" data-tag="{status}">{status}</button>
@@ -130,6 +134,48 @@
           <button type="button" class="btn-apple btn-secondary-apple tag-btn" style="padding:2px 8px; font-size:11px; border-radius:6px; background:#ECFDF5; color:#065F46; border:1px solid #A7F3D0;" data-tag="{recommendation}">{recommendation}</button>
         </div>
       </div>
+    </div>
+
+    <!-- Parent WhatsApp Gateway Settings Section -->
+    <h4 style="font-size:14px; font-weight:700; color:var(--text-primary); margin:24px 0 12px; border-bottom:1px solid var(--border-light); padding-bottom:6px;">
+      <i data-lucide="message-circle" style="width:16px; height:16px; vertical-align:middle; color:#25D366;"></i> Parent WhatsApp Alert System (Only Parents)
+    </h4>
+    <div style="background: rgba(37, 211, 102, 0.06); border: 1px solid rgba(37, 211, 102, 0.25); border-radius: 10px; padding: 14px 16px; margin-bottom: 16px;">
+      <label style="display:flex; align-items:center; gap:12px; cursor:pointer; font-weight:700; font-size:14px; color:var(--text-primary); margin:0;">
+        <input type="checkbox" name="enable_parent_whatsapp_alerts" value="1" {% if settings.get('enable_parent_whatsapp_alerts', '1') == '1' %}checked{% endif %} style="width:18px; height:18px; accent-color:#25D366; cursor:pointer;">
+        <span>Automatically dispatch WhatsApp alerts to Parent Number when student is At Risk</span>
+      </label>
+      <p style="font-size:12px; color:var(--text-secondary); margin:6px 0 0 30px;">
+        Student advisory emails go to the student's email; WhatsApp warnings go strictly to the recorded Parent WhatsApp Number.
+      </p>
+    </div>
+
+    <div class="form-row-2">
+      <div class="form-group">
+        <label class="form-label" for="twilio_sid">Twilio Account SID (Optional)</label>
+        <input id="twilio_sid" type="text" name="twilio_account_sid" class="form-input" value="{{ settings.get('twilio_account_sid', '') }}" placeholder="ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="twilio_tok">Twilio Auth Token (Optional)</label>
+        <input id="twilio_tok" type="password" name="twilio_auth_token" class="form-input" value="{{ settings.get('twilio_auth_token', '') }}" placeholder="••••••••••••">
+      </div>
+    </div>
+
+    <div class="form-row-2">
+      <div class="form-group">
+        <label class="form-label" for="twilio_wa">Twilio WhatsApp Sender Number</label>
+        <input id="twilio_wa" type="text" name="twilio_whatsapp_number" class="form-input" value="{{ settings.get('twilio_whatsapp_number', '') }}" placeholder="whatsapp:+14155238886">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="wa_webhook">Custom WhatsApp Webhook URL (Optional)</label>
+        <input id="wa_webhook" type="url" name="alert_webhook_url" class="form-input" value="{{ settings.get('alert_webhook_url', '') }}" placeholder="https://your-whatsapp-gateway.example/send">
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="wa_tpl">Parent WhatsApp Alert Message Template</label>
+      <textarea id="wa_tpl" name="whatsapp_alert_template" rows="4" class="form-input" style="font-family: monospace; font-size: 12px; line-height: 1.5; resize: vertical;">{{ settings.get('whatsapp_alert_template', '') }}</textarea>
+      <small style="font-size:11px; color:var(--text-muted); display:block; margin-top:4px;">Supports {student_name}, {student_id}, {department}, {status}, {attendance}, {internal_marks}, {iat1}, {iat2}, {mcq}, {assignment}, {reasons}.</small>
     </div>
 
     <button type="submit" class="btn-apple btn-primary-apple" style="width:100%; padding:13px; margin-top:16px; font-size:14px;">

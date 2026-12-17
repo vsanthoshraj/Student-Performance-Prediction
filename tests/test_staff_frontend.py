@@ -329,3 +329,39 @@ class TestStaffFrontend:
         assert res.status_code == 200
         assert b"Updated academic batch" in res.data
 
+    @patch('requests.request')
+    def test_alerts_page_renders_student_email_and_parent_whatsapp(self, mock_req, auth_client):
+        mock_response = MagicMock()
+        mock_response.status_code = 200
+        mock_response.json.return_value = {
+            'success': True,
+            'parent_whatsapp_enabled': True,
+            'students': [
+                {
+                    'Student ID': '951323243005',
+                    'Name': 'Eshwar V',
+                    'Email': 'eshwar.v@jacsi.edu.in',
+                    'Parent Phone': '+91 94430 11005',
+                    'Department': 'AI & DS',
+                    'Attendance': 54.0,
+                    'Internal Marks': 15.2,
+                    'IAT 1': 18.0,
+                    'IAT 2': 16.0,
+                    'MCQ': 8.0,
+                    'Status': 'At Risk',
+                    'whatsapp_url': 'https://wa.me/919443011005?text=Alert'
+                }
+            ],
+            'logs': [
+                {'sent_at': '2026-12-17', 'student_id': '951323243005', 'channel': 'WhatsApp', 'parent_phone': '+91 94430 11005', 'email': '', 'risk_status': 'At Risk', 'message': 'Queued'}
+            ]
+        }
+        mock_req.return_value = mock_response
+
+        res = auth_client.get('/alerts')
+        assert res.status_code == 200
+        assert b"Parent WhatsApp" in res.data
+        assert b"+91 94430 11005" in res.data
+        assert b"WhatsApp All Parents" in res.data
+        assert b"Recent Alert Dispatch History" in res.data
+

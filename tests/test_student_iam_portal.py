@@ -51,7 +51,7 @@ class TestIAMStudentEndpoints:
         # Login should now fail because account is suspended
         login_res = iam_client.post('/api/v1/auth/login', json={
             'username': '951323243002',
-            'password': '22082005',
+            'password': '951323243002',
             'role': 'student'
         })
         assert login_res.status_code == 401
@@ -75,10 +75,10 @@ class TestIAMStudentEndpoints:
         assert data['success'] is True
         assert data['created'] >= 1
 
-        # Test login with newly synced student using Roll No and DOB
+        # Test login with newly synced student using same Roll No as username and password
         login_res = iam_client.post('/api/v1/auth/login', json={
             'username': '951323243771',
-            'password': '12-04-2005',
+            'password': '951323243771',
             'role': 'student'
         })
         assert login_res.status_code == 200
@@ -88,7 +88,7 @@ class TestIAMStudentEndpoints:
         # Valid test
         res_ok = iam_client.post('/api/v1/iam/test-login', json={
             'username': '951323243001',
-            'password': '15-05-2005'
+            'password': '951323243001'
         })
         assert res_ok.status_code == 200
         assert res_ok.get_json()['authenticated'] is True
@@ -201,5 +201,5 @@ class TestStaffFrontendIAMPortal:
         assert '951323243001' in html
         assert 'Aarav Sharma' in html
         assert 'Active' in html
-        assert 'Reset DOB' in html
+        assert 'Reset Default' in html
         assert 'Test Credentials' in html

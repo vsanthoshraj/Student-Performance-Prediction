@@ -20,7 +20,10 @@
           <span class="standing-badge">{{ standing }}</span>
         </div>
         <p style="font-size:13px; color:var(--text-secondary); margin-top:6px;">
-          Roll No: <strong style="color:var(--text-primary);">{{ student.get('Student ID') or student.get('student_id', '—') }}</strong> | DOB: <strong style="color:var(--text-primary);">{{ student.get('DOB') or student.get('dob', '—') }}</strong> | Department of {{ student.get('Department') or student.get('department', '—') }}{% if student.get('Batch') or student.get('Year') %} ({{ student.get('Batch') or student.get('Year') }}){% endif %}
+          Roll No: <strong style="color:var(--text-primary);">{{ student.get('Student ID') or student.get('student_id', '—') }}</strong> |
+          DOB: <strong style="color:var(--text-primary);">{{ student.get('DOB') or student.get('dob', '—') }}</strong> |
+          Department of {{ student.get('Department') or student.get('department', '—') }}{% if student.get('Batch') or student.get('Year') %} ({{ student.get('Batch') or student.get('Year') }}){% endif %}
+          {% if student.get('Parent Phone') %} | Parent WA: <strong style="color:#16A34A;">{{ student.get('Parent Phone') }}</strong>{% endif %}
         </p>
       </div>
     </div>
@@ -29,6 +32,10 @@
       <div class="metric-pill">
         <div class="metric-value">{{ cgpa }}</div>
         <div class="metric-label">Cumulative CGPA</div>
+      </div>
+      <div class="metric-pill">
+        <div class="metric-value" style="color:#0EA5E9;">{{ "%.1f"|format(student.get('Internal Marks', 0)|float) }}<span style="font-size:14px; color:var(--text-muted);">/40</span></div>
+        <div class="metric-label">Internal Avg</div>
       </div>
       <div class="metric-pill">
         <div class="metric-value" style="color:#34C759;">{{ overall_attendance }}%</div>
@@ -43,7 +50,7 @@
 </div>
 
 <!-- SGPA Trend Chart & Academic Standing Overview -->
-<div style="display:grid; grid-template-columns: 1.4fr 1fr; gap:24px; margin-bottom:28px;">
+<div class="overview-grid-2" style="display:grid; grid-template-columns: 1.4fr 1fr; gap:24px; margin-bottom:28px;">
   <!-- Left: SGPA Progression Chart -->
   <div class="glass-card" style="margin-bottom:0; display:flex; flex-direction:column;">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
@@ -64,9 +71,28 @@
     <h3 style="font-size:16px; font-weight:800; color:var(--text-primary); margin-bottom:14px;">
       <i data-lucide="award" style="width:18px; height:18px; vertical-align:middle; color:#F59E0B;"></i> Academic Standing
     </h3>
-    <div style="background:#F8FAFC; border:1px solid var(--border-light); border-radius:12px; padding:16px; margin-bottom:14px;">
+    <div style="background:rgba(0,122,255,0.05); border:1px solid var(--border-light); border-radius:12px; padding:16px; margin-bottom:14px;">
       <div style="font-size:12px; color:var(--text-secondary); text-transform:uppercase; font-weight:700;">Degree Classification</div>
       <div style="font-size:18px; font-weight:800; color:var(--color-accent); margin-top:4px;">{{ standing }}</div>
+    </div>
+    <!-- Internal Assessment Snapshot -->
+    <div style="display:grid; grid-template-columns: repeat(4, 1fr); gap:8px; margin-bottom:14px;">
+      <div style="background:rgba(0,122,255,0.06); border:1px solid var(--border-light); border-radius:10px; padding:8px; text-align:center;">
+        <div style="font-size:10px; color:var(--text-muted); font-weight:700;">IAT 1</div>
+        <div style="font-size:14px; font-weight:800; color:var(--text-primary);">{{ "%.1f"|format(student.get('IAT 1', 0)|float) }}<span style="font-size:10px; color:var(--text-muted);">/50</span></div>
+      </div>
+      <div style="background:rgba(0,122,255,0.06); border:1px solid var(--border-light); border-radius:10px; padding:8px; text-align:center;">
+        <div style="font-size:10px; color:var(--text-muted); font-weight:700;">IAT 2</div>
+        <div style="font-size:14px; font-weight:800; color:var(--text-primary);">{{ "%.1f"|format(student.get('IAT 2', 0)|float) }}<span style="font-size:10px; color:var(--text-muted);">/50</span></div>
+      </div>
+      <div style="background:rgba(0,122,255,0.06); border:1px solid var(--border-light); border-radius:10px; padding:8px; text-align:center;">
+        <div style="font-size:10px; color:var(--text-muted); font-weight:700;">MCQ</div>
+        <div style="font-size:14px; font-weight:800; color:var(--text-primary);">{{ "%.1f"|format(student.get('MCQ', 0)|float) }}<span style="font-size:10px; color:var(--text-muted);">/20</span></div>
+      </div>
+      <div style="background:rgba(0,122,255,0.06); border:1px solid var(--border-light); border-radius:10px; padding:8px; text-align:center;">
+        <div style="font-size:10px; color:var(--text-muted); font-weight:700;">ASSIGN</div>
+        <div style="font-size:14px; font-weight:800; color:var(--text-primary);">{{ "%.0f"|format(student.get('Assignment', 0)|float) }}<span style="font-size:10px; color:var(--text-muted);">%</span></div>
+      </div>
     </div>
     <ul style="list-style:none; padding:0; margin:0; font-size:13px; color:var(--text-secondary); display:flex; flex-direction:column; gap:8px;">
       <li style="display:flex; align-items:center; gap:8px;">
@@ -133,29 +159,34 @@
       </h3>
       <p style="font-size:12px; color:var(--text-secondary); margin-top:2px;">Coursewise marks, UGC letter grades, and earned credits</p>
     </div>
-    <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+    <div class="no-print" style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
       <input type="text" id="subjectFilterInput" placeholder="Filter courses..." style="padding:6px 12px; font-size:12px; border:1px solid var(--border-light); border-radius:8px; outline:none; background:#FFFFFF;">
-      <span style="font-size:12px; color:var(--text-primary); background:#F8FAFC; border:1px solid var(--border-light); padding:6px 14px; border-radius:12px; font-weight:600;" id="subjectCountPill">
+      <span style="font-size:12px; color:var(--text-primary); background:var(--bg-primary); border:1px solid var(--border-light); padding:6px 14px; border-radius:12px; font-weight:600;" id="subjectCountPill">
         Total Subjects: {{ sem_marks|length }}
       </span>
       <button type="button" onclick="window.print()" class="btn-apple"
-              style="padding:6px 12px; font-size:12px; font-weight:700; background:#F0F7FF; color:var(--color-accent); border:1px solid rgba(0,122,255,0.25); border-radius:8px; cursor:pointer; display:inline-flex; align-items:center; gap:5px;">
+              style="padding:6px 12px; font-size:12px; font-weight:700; background:rgba(0,122,255,0.1); color:var(--color-accent); border:1px solid rgba(0,122,255,0.25); border-radius:8px; cursor:pointer; display:inline-flex; align-items:center; gap:5px;">
         <i data-lucide="printer" style="width:13px; height:13px;"></i> Print Marksheet
       </button>
     </div>
   </div>
 
+  <div style="overflow-x:auto;">
   <table class="table-glass" id="studentMarksTable">
     <thead>
       <tr>
-        <th class="sub-sortable-th" data-col="code" style="cursor:pointer;">Subject Code <span class="sub-sort-ind">▲</span></th>
+        <th class="sub-sortable-th" data-col="code" style="cursor:pointer;">Code <span class="sub-sort-ind">▲</span></th>
         <th class="sub-sortable-th" data-col="name" style="cursor:pointer;">Subject Title <span class="sub-sort-ind">⇅</span></th>
-        <th class="sub-sortable-th" data-col="internal" style="cursor:pointer; text-align:right;">Internal (40) <span class="sub-sort-ind">⇅</span></th>
-        <th class="sub-sortable-th" data-col="external" style="cursor:pointer; text-align:right;">External (60) <span class="sub-sort-ind">⇅</span></th>
+        <th class="sub-sortable-th" data-col="iat1" style="cursor:pointer; text-align:right;">IAT 1 (/50) <span class="sub-sort-ind">⇅</span></th>
+        <th class="sub-sortable-th" data-col="iat2" style="cursor:pointer; text-align:right;">IAT 2 (/50) <span class="sub-sort-ind">⇅</span></th>
+        <th class="sub-sortable-th" data-col="mcq" style="cursor:pointer; text-align:right;">MCQ (/20) <span class="sub-sort-ind">⇅</span></th>
+        <th class="sub-sortable-th" data-col="assign" style="cursor:pointer; text-align:right;">Assign (/20) <span class="sub-sort-ind">⇅</span></th>
+        <th class="sub-sortable-th" data-col="internal" style="cursor:pointer; text-align:right;">Internal (/40) <span class="sub-sort-ind">⇅</span></th>
+        <th class="sub-sortable-th" data-col="external" style="cursor:pointer; text-align:right;">External (/60) <span class="sub-sort-ind">⇅</span></th>
         <th class="sub-sortable-th" data-col="total" style="cursor:pointer; text-align:right;">Total (100) <span class="sub-sort-ind">⇅</span></th>
         <th class="sub-sortable-th" data-col="grade" style="cursor:pointer; text-align:center;">Grade <span class="sub-sort-ind">⇅</span></th>
-        <th class="sub-sortable-th" data-col="attendance" style="cursor:pointer; text-align:right;">Attendance <span class="sub-sort-ind">⇅</span></th>
-        <th class="sub-sortable-th" data-col="credits" style="cursor:pointer; text-align:center;">Credits <span class="sub-sort-ind">⇅</span></th>
+        <th class="sub-sortable-th" data-col="attendance" style="cursor:pointer; text-align:right;">Att % <span class="sub-sort-ind">⇅</span></th>
+        <th class="sub-sortable-th" data-col="credits" style="cursor:pointer; text-align:center;">Cr <span class="sub-sort-ind">⇅</span></th>
       </tr>
     </thead>
     <tbody id="studentMarksTbody">
@@ -163,6 +194,10 @@
       <tr class="subject-row"
           data-code="{{ m.subject_code|lower }}"
           data-name="{{ m.subject_name|lower }}"
+          data-iat1="{{ m.iat1|default(0) }}"
+          data-iat2="{{ m.iat2|default(0) }}"
+          data-mcq="{{ m.mcq|default(0) }}"
+          data-assign="{{ m.assignment|default(0) }}"
           data-internal="{{ m.internal_marks }}"
           data-external="{{ m.external_marks }}"
           data-total="{{ m.total_marks }}"
@@ -171,7 +206,11 @@
           data-credits="{{ m.credits }}">
         <td style="font-weight:700; color:var(--color-accent); font-family:monospace;">{{ m.subject_code }}</td>
         <td style="font-weight:600; color:var(--text-primary);">{{ m.subject_name }}</td>
-        <td style="text-align:right;">{{ m.internal_marks }}</td>
+        <td style="text-align:right; font-size:13px;">{{ m.iat1|default(0) }}</td>
+        <td style="text-align:right; font-size:13px;">{{ m.iat2|default(0) }}</td>
+        <td style="text-align:right; font-size:13px;">{{ m.mcq|default(0) }}</td>
+        <td style="text-align:right; font-size:13px;">{{ m.assignment|default(0) }}</td>
+        <td style="text-align:right; font-weight:700; color:var(--color-accent);">{{ m.internal_marks }}</td>
         <td style="text-align:right;">{{ m.external_marks }}</td>
         <td style="font-weight:800; color:var(--text-primary); text-align:right;">{{ m.total_marks }}</td>
         <td style="text-align:center;">
@@ -184,13 +223,14 @@
       </tr>
       {% else %}
       <tr>
-        <td colspan="8" style="text-align:center; padding:36px; color:var(--text-muted);">
+        <td colspan="12" style="text-align:center; padding:36px; color:var(--text-muted);">
           No mark records available for Semester {{ selected_sem }}. Click another semester above to view completed marksheets.
         </td>
       </tr>
       {% endfor %}
     </tbody>
   </table>
+  </div>
 </div>
 
 <!-- Faculty Advising & Remedial Action Plans Section -->
@@ -320,7 +360,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     visible.sort((a, b) => {
       let valA, valB;
-      if (['internal', 'external', 'total', 'attendance', 'credits'].includes(subSortCol)) {
+      if (['iat1', 'iat2', 'mcq', 'assign', 'internal', 'external', 'total', 'attendance', 'credits'].includes(subSortCol)) {
         valA = parseFloat(a.getAttribute(`data-${subSortCol}`)) || 0;
         valB = parseFloat(b.getAttribute(`data-${subSortCol}`)) || 0;
         return subSortAsc ? valA - valB : valB - valA;

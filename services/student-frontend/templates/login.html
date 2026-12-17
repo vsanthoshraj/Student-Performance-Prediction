@@ -84,14 +84,14 @@
           <span style="font-size:11px; color:var(--text-muted); margin-top:4px; display:block;">Your university roll number or student ID</span>
         </div>
 
-        <!-- Date of Birth / Password -->
+        <!-- Password (Same as Roll Number) -->
         <div style="margin-bottom:24px;">
           <label for="student_password" style="display:block; font-size:13px; font-weight:700; color:var(--text-primary); margin-bottom:6px;">
-            Password / Date of Birth (DOB)
+            Password
           </label>
           <div style="position:relative; display:flex; align-items:center;">
             <i data-lucide="lock" style="position:absolute; left:14px; width:16px; height:16px; color:var(--text-muted);"></i>
-            <input id="student_password" type="password" name="password" placeholder="e.g. 15-05-2005 or 15052005" required
+            <input id="student_password" type="password" name="password" placeholder="Same as Roll Number (e.g. 21AD001)" required
                    style="width:100%; padding:12px 42px 12px 38px; border-radius:12px; background:#FFFFFF; border:1px solid var(--border-light); color:var(--text-primary); font-size:14px; outline:none; transition:border 0.2s, box-shadow 0.2s;"
                    onfocus="this.style.borderColor='var(--color-accent)'; this.style.boxShadow='0 0 0 3px rgba(0,122,255,0.15)';"
                    onblur="this.style.borderColor='var(--border-light)'; this.style.boxShadow='none';">
@@ -100,7 +100,7 @@
               <i id="toggleIcon" data-lucide="eye" style="width:18px; height:18px;"></i>
             </button>
           </div>
-          <span style="font-size:11px; color:var(--text-muted); margin-top:4px; display:block;">Enter your date of birth as password</span>
+          <span style="font-size:11px; color:var(--text-muted); margin-top:4px; display:block;">Default password is the same as your Roll Number</span>
         </div>
 
         <!-- Submit Button -->

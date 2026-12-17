@@ -159,6 +159,91 @@ def create_app(config_class=Config):
             'message': f'Successfully synchronized {len(students)} students and semester data in student_db.'
         })
 
+    def _prepare_subject_mark(sub):
+        sub_code = str(sub.get('subject_code', '')).strip()
+        sub_name = str(sub.get('subject_name', '')).strip()
+        iat1 = float(sub.get('iat1', 0.0) or 0.0)
+        iat2 = float(sub.get('iat2', 0.0) or 0.0)
+        mcq = float(sub.get('mcq', 0.0) or 0.0)
+        assignment = float(sub.get('assignment', 0.0) or 0.0)
+
+        raw_internal = sub.get('internal_marks')
+        has_components = any(v > 0 for v in (iat1, iat2, mcq, assignment))
+        override = str(sub.get('internal_override', '')).lower() in ('1', 'true', 'yes')
+        if has_components and (not override) and (raw_internal is None or float(raw_internal or 0.0) == 0.0 or not override):
+            # Prefer explicit internal_marks if override is true, or compute if components provided and internal_marks matches or wasn't overridden
+            if raw_internal in (None, '', 0, 0.0):
+                i_marks = AcademicEngine.compute_internal_marks(iat1, iat2, mcq, assignment)
+            else:
+                i_marks = float(raw_internal or 0.0)
+        else:
+            i_marks = float(raw_internal or 0.0)
+
+        e_marks = float(sub.get('external_marks', 0.0) or 0.0)
+        att = float(sub.get('attendance', 0.0) or 0.0)
+        creds = int(sub.get('credits', 3) or 3)
+        tot = round(i_marks + e_marks, 1)
+        g, gp = AcademicEngine.get_grade_and_points(tot)
+        return {
+            'subject_code': sub_code,
+            'subject_name': sub_name,
+            'iat1': round(iat1, 1),
+            'iat2': round(iat2, 1),
+            'mcq': round(mcq, 1),
+            'assignment': round(assignment, 1),
+            'internal_marks': round(i_marks, 1),
+            'external_marks': round(e_marks, 1),
+            'total_marks': tot,
+            'grade': g,
+            'grade_points': gp,
+            'attendance': att,
+            'credits': creds
+        }
+
+    def _sync_student_aggregates(student_id: str, sem_no: int):
+        all_sem_marks = student_db.get_student_sem_marks(student_id, sem_no)
+        if not all_sem_marks:
+            return None
+        calc = AcademicEngine.calculate_sgpa(all_sem_marks)
+        n = len(all_sem_marks)
+        avg_att = round(sum([float(m.get('attendance', 0.0) or 0.0) for m in all_sem_marks]) / n, 1)
+
+        student_db.save_student_sem_summary(
+            student_id=student_id,
+            sem_no=sem_no,
+            total_credits=calc['total_credits'],
+            earned_credits=calc['earned_credits'],
+            total_marks=calc['total_marks'],
+            avg_marks=calc['avg_marks'],
+            sgpa=calc['sgpa'],
+            attendance=avg_att,
+            arrear_count=calc['arrear_count'],
+            status=calc['status']
+        )
+
+        # Sync overall CGPA, attendance, and latest assessment averages to students table
+        all_marks = student_db.get_student_sem_marks(student_id)
+        if all_marks:
+            m_count = len(all_marks)
+            avg_iat1 = sum(float(m.get('iat1', 0.0) or 0.0) for m in all_marks) / m_count
+            avg_iat2 = sum(float(m.get('iat2', 0.0) or 0.0) for m in all_marks) / m_count
+            avg_mcq = sum(float(m.get('mcq', 0.0) or 0.0) for m in all_marks) / m_count
+            avg_ass = sum(float(m.get('assignment', 0.0) or 0.0) for m in all_marks) / m_count
+            avg_int = sum(float(m.get('internal_marks', 0.0) or 0.0) for m in all_marks) / m_count
+            avg_tot = sum(float(m.get('total_marks', 0.0) or 0.0) for m in all_marks) / m_count
+            # Assignment in students table is stored on 0-100 scale if >20, or convert /20 -> % when all subject assignments are <= 20
+            ass_pct = round((avg_ass / 20.0) * 100.0, 1) if 0 < avg_ass <= 20.0 else round(avg_ass, 1)
+            student_db.update_student_assessment_metrics(
+                student_id, avg_iat1, avg_iat2, avg_mcq, ass_pct, avg_int, marks=avg_tot
+            )
+
+        all_summaries = student_db.get_student_sem_summaries(student_id)
+        if all_summaries:
+            cgpa_res = AcademicEngine.calculate_cgpa(all_summaries)
+            ov_att = round(sum([float(s.get('attendance', 0.0) or 0.0) for s in all_summaries]) / len(all_summaries), 1)
+            student_db.update_student_cgpa(student_id, cgpa_res['cgpa'], ov_att, cgpa_res['standing'])
+        return calc
+
     @app.route('/api/v1/student/enter-marks', methods=['POST'])
     def enter_marks():
         data = request.get_json(silent=True) or (request.form.to_dict() if request.form else {}) or {}
@@ -173,55 +258,15 @@ def create_app(config_class=Config):
         if subjects and isinstance(subjects, list):
             marks_items = []
             for sub in subjects:
-                sub_code = str(sub.get('subject_code', '')).strip()
-                sub_name = str(sub.get('subject_name', '')).strip()
-                if not sub_code or not sub_name:
-                    continue
-                i_marks = float(sub.get('internal_marks', 0.0) or 0.0)
-                e_marks = float(sub.get('external_marks', 0.0) or 0.0)
-                att = float(sub.get('attendance', 0.0) or 0.0)
-                creds = int(sub.get('credits', 3) or 3)
-                tot = round(i_marks + e_marks, 1)
-                g, gp = AcademicEngine.get_grade_and_points(tot)
-                marks_items.append({
-                    'subject_code': sub_code,
-                    'subject_name': sub_name,
-                    'internal_marks': i_marks,
-                    'external_marks': e_marks,
-                    'total_marks': tot,
-                    'grade': g,
-                    'grade_points': gp,
-                    'attendance': att,
-                    'credits': creds
-                })
+                item = _prepare_subject_mark(sub)
+                if item['subject_code'] and item['subject_name']:
+                    marks_items.append(item)
 
             if not marks_items:
                 return jsonify({'success': False, 'message': 'No valid subjects provided in subjects array.'}), 400
 
             student_db.save_student_sem_marks(student_id, sem_no, marks_items)
-            all_sem_marks = student_db.get_student_sem_marks(student_id, sem_no)
-            calc = AcademicEngine.calculate_sgpa(all_sem_marks)
-            avg_att = round(sum([float(m.get('attendance', 0.0) or 0.0) for m in all_sem_marks]) / len(all_sem_marks), 1) if all_sem_marks else 0.0
-
-            student_db.save_student_sem_summary(
-                student_id=student_id,
-                sem_no=sem_no,
-                total_credits=calc['total_credits'],
-                earned_credits=calc['earned_credits'],
-                total_marks=calc['total_marks'],
-                avg_marks=calc['avg_marks'],
-                sgpa=calc['sgpa'],
-                attendance=avg_att,
-                arrear_count=calc['arrear_count'],
-                status=calc['status']
-            )
-
-            # Update overall CGPA & attendance in students table
-            all_summaries = student_db.get_student_sem_summaries(student_id)
-            if all_summaries:
-                cgpa_res = AcademicEngine.calculate_cgpa(all_summaries)
-                ov_att = round(sum([float(s.get('attendance', 0.0) or 0.0) for s in all_summaries]) / len(all_summaries), 1) if all_summaries else 0.0
-                student_db.update_student_cgpa(student_id, cgpa_res['cgpa'], ov_att, cgpa_res['standing'])
+            calc = _sync_student_aggregates(student_id, sem_no)
 
             return jsonify({
                 'success': True,
@@ -232,64 +277,19 @@ def create_app(config_class=Config):
             })
 
         # Single subject handling
-        subject_code = str(data.get('subject_code', '')).strip()
-        subject_name = str(data.get('subject_name', '')).strip()
-        internal_marks = float(data.get('internal_marks', 0.0) or 0.0)
-        external_marks = float(data.get('external_marks', 0.0) or 0.0)
-        attendance = float(data.get('attendance', 0.0) or 0.0)
-        credits = int(data.get('credits', 3) or 3)
-
-        if not subject_code or not subject_name:
+        item = _prepare_subject_mark(data)
+        if not item['subject_code'] or not item['subject_name']:
             return jsonify({'success': False, 'message': 'subject_code and subject_name are required.'}), 400
 
-        total_marks = round(internal_marks + external_marks, 1)
-        grade, gp = AcademicEngine.get_grade_and_points(total_marks)
-
-        marks_item = [{
-            'subject_code': subject_code,
-            'subject_name': subject_name,
-            'internal_marks': internal_marks,
-            'external_marks': external_marks,
-            'total_marks': total_marks,
-            'grade': grade,
-            'grade_points': gp,
-            'attendance': attendance,
-            'credits': credits
-        }]
-
-        student_db.save_student_sem_marks(student_id, sem_no, marks_item)
-
-        # Recalculate whole semester SGPA
-        all_sem_marks = student_db.get_student_sem_marks(student_id, sem_no)
-        if all_sem_marks:
-            calc = AcademicEngine.calculate_sgpa(all_sem_marks)
-            avg_att = round(sum([float(m.get('attendance', 0.0) or 0.0) for m in all_sem_marks]) / len(all_sem_marks), 1) if all_sem_marks else 0.0
-
-            student_db.save_student_sem_summary(
-                student_id=student_id,
-                sem_no=sem_no,
-                total_credits=calc['total_credits'],
-                earned_credits=calc['earned_credits'],
-                total_marks=calc['total_marks'],
-                avg_marks=calc['avg_marks'],
-                sgpa=calc['sgpa'],
-                attendance=avg_att,
-                arrear_count=calc['arrear_count'],
-                status=calc['status']
-            )
-
-            # Update overall CGPA & attendance in students table
-            all_summaries = student_db.get_student_sem_summaries(student_id)
-            if all_summaries:
-                cgpa_res = AcademicEngine.calculate_cgpa(all_summaries)
-                ov_att = round(sum([float(s.get('attendance', 0.0) or 0.0) for s in all_summaries]) / len(all_summaries), 1) if all_summaries else 0.0
-                student_db.update_student_cgpa(student_id, cgpa_res['cgpa'], ov_att, cgpa_res['standing'])
+        student_db.save_student_sem_marks(student_id, sem_no, [item])
+        _sync_student_aggregates(student_id, sem_no)
 
         return jsonify({
             'success': True,
-            'message': f'Saved marks for {subject_name} ({subject_code}) in Sem {sem_no}. Grade: {grade}',
-            'grade': grade,
-            'grade_points': gp
+            'message': f'Saved marks for {item["subject_name"]} ({item["subject_code"]}) in Sem {sem_no}. Grade: {item["grade"]}',
+            'grade': item['grade'],
+            'grade_points': item['grade_points'],
+            'internal_marks': item['internal_marks']
         })
 
     @app.route('/api/v1/student/add-single', methods=['POST'])
@@ -306,13 +306,31 @@ def create_app(config_class=Config):
             return jsonify({'success': False, 'message': 'student_id and name are required.'}), 400
 
         phone = data.get('phone', '').strip()
+        parent_phone = str(data.get('parent_phone', '') or '').strip()
+        parent_email = str(data.get('parent_email', '') or '').strip()
         dob = str(data.get('dob') or data.get('date_of_birth') or '').strip()
         attendance = float(data.get('attendance', 0.0)) if data.get('attendance') not in (None, '') else 0.0
         marks = float(data.get('marks', 0.0)) if data.get('marks') not in (None, '') else 0.0
         assignment = float(data.get('assignment', 0.0)) if data.get('assignment') not in (None, '') else 0.0
+        iat1 = float(data.get('iat1', 0.0)) if data.get('iat1') not in (None, '') else 0.0
+        iat2 = float(data.get('iat2', 0.0)) if data.get('iat2') not in (None, '') else 0.0
+        mcq = float(data.get('mcq', 0.0)) if data.get('mcq') not in (None, '') else 0.0
+        raw_int = data.get('internal_marks')
+        if raw_int not in (None, ''):
+            internal_marks = float(raw_int)
+        elif any(v > 0 for v in (iat1, iat2, mcq)):
+            ass_20 = (assignment / 100.0) * 20.0 if assignment > 20.0 else assignment
+            internal_marks = AcademicEngine.compute_internal_marks(iat1, iat2, mcq, ass_20)
+        else:
+            internal_marks = 0.0
         status = data.get('status', 'Good')
 
-        student_db.add_single_student(student_id, name, email, department, year, batch, phone, attendance, marks, assignment, status, dob=dob)
+        student_db.add_single_student(
+            student_id, name, email, department, year, batch, phone,
+            attendance, marks, assignment, status, dob=dob,
+            parent_phone=parent_phone, parent_email=parent_email,
+            iat1=iat1, iat2=iat2, mcq=mcq, internal_marks=internal_marks
+        )
         return jsonify({'success': True, 'message': f'Added student {name} ({student_id}) into student_db.'})
 
     @app.route('/api/v1/student/update', methods=['POST'])
@@ -330,12 +348,29 @@ def create_app(config_class=Config):
         batch = data.get('batch', year).strip()
         dob = data.get('dob') or data.get('date_of_birth')
         phone = data.get('phone', '').strip()
+        parent_phone = data.get('parent_phone')
+        parent_email = data.get('parent_email')
         attendance = float(data.get('attendance', 0.0)) if data.get('attendance') not in (None, '') else 0.0
         marks = float(data.get('marks', 0.0)) if data.get('marks') not in (None, '') else 0.0
         assignment = float(data.get('assignment', 0.0)) if data.get('assignment') not in (None, '') else 0.0
+        iat1 = float(data.get('iat1')) if data.get('iat1') not in (None, '') else None
+        iat2 = float(data.get('iat2')) if data.get('iat2') not in (None, '') else None
+        mcq = float(data.get('mcq')) if data.get('mcq') not in (None, '') else None
+        if data.get('internal_marks') not in (None, ''):
+            internal_marks = float(data.get('internal_marks'))
+        elif any(v is not None and v > 0 for v in (iat1, iat2, mcq)):
+            ass_20 = (assignment / 100.0) * 20.0 if assignment > 20.0 else assignment
+            internal_marks = AcademicEngine.compute_internal_marks(iat1 or 0.0, iat2 or 0.0, mcq or 0.0, ass_20)
+        else:
+            internal_marks = None
         status = data.get('status', 'Good')
 
-        student_db.update_student(s_id, name, email, department, year, phone, attendance, marks, assignment, status, batch, dob=dob)
+        student_db.update_student(
+            s_id, name, email, department, year, phone,
+            attendance, marks, assignment, status, batch, dob=dob,
+            parent_phone=parent_phone, parent_email=parent_email,
+            iat1=iat1, iat2=iat2, mcq=mcq, internal_marks=internal_marks
+        )
         return jsonify({'success': True, 'message': f'Updated student {name} ({s_id}) successfully.'})
 
     @app.route('/api/v1/student/delete/<student_id>', methods=['POST', 'DELETE'])

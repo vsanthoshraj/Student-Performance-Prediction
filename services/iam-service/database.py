@@ -111,20 +111,20 @@ class IAMDatabase:
             ]
             cur.executemany("INSERT INTO service_accounts (service_name, api_key, secret_key, description) VALUES (?, ?, ?, ?)", default_services)
 
-        # Seed default student accounts with Roll Number as Username and DOB as Password
+        # Seed default student accounts with Roll Number as both Username and Password
         cur.execute("SELECT COUNT(*) FROM users WHERE role = 'student'")
         if cur.fetchone()[0] == 0:
             default_students = [
-                ('21ad001', generate_password_hash('15052005'), 'student', '21ad001', 'Aarav Sharma', 'aarav.sharma@jacsi.edu.in'),
-                ('21ad002', generate_password_hash('22082005'), 'student', '21ad002', 'Bhavya Nair', 'bhavya.nair@jacsi.edu.in'),
-                ('21ad003', generate_password_hash('10122004'), 'student', '21ad003', 'Chandran R', 'chandran.r@jacsi.edu.in'),
-                ('21ad004', generate_password_hash('05032005'), 'student', '21ad004', 'Divya Prakash', 'divya.p@jacsi.edu.in'),
-                ('21ad005', generate_password_hash('18112004'), 'student', '21ad005', 'Eshwar V', 'eshwar.v@jacsi.edu.in'),
-                ('951323243001', generate_password_hash('15052005'), 'student', '951323243001', 'Aarav Sharma', 'aarav.sharma@jacsi.edu.in'),
-                ('951323243002', generate_password_hash('22082005'), 'student', '951323243002', 'Bhavya Nair', 'bhavya.nair@jacsi.edu.in'),
-                ('951323243003', generate_password_hash('10122004'), 'student', '951323243003', 'Chandran R', 'chandran.r@jacsi.edu.in'),
-                ('951323243004', generate_password_hash('05032005'), 'student', '951323243004', 'Divya Prakash', 'divya.p@jacsi.edu.in'),
-                ('951323243005', generate_password_hash('18112004'), 'student', '951323243005', 'Eshwar V', 'eshwar.v@jacsi.edu.in')
+                ('21ad001', generate_password_hash('21ad001'), 'student', '21ad001', 'Aarav Sharma', 'aarav.sharma@jacsi.edu.in'),
+                ('21ad002', generate_password_hash('21ad002'), 'student', '21ad002', 'Bhavya Nair', 'bhavya.nair@jacsi.edu.in'),
+                ('21ad003', generate_password_hash('21ad003'), 'student', '21ad003', 'Chandran R', 'chandran.r@jacsi.edu.in'),
+                ('21ad004', generate_password_hash('21ad004'), 'student', '21ad004', 'Divya Prakash', 'divya.p@jacsi.edu.in'),
+                ('21ad005', generate_password_hash('21ad005'), 'student', '21ad005', 'Eshwar V', 'eshwar.v@jacsi.edu.in'),
+                ('951323243001', generate_password_hash('951323243001'), 'student', '951323243001', 'Aarav Sharma', 'aarav.sharma@jacsi.edu.in'),
+                ('951323243002', generate_password_hash('951323243002'), 'student', '951323243002', 'Bhavya Nair', 'bhavya.nair@jacsi.edu.in'),
+                ('951323243003', generate_password_hash('951323243003'), 'student', '951323243003', 'Chandran R', 'chandran.r@jacsi.edu.in'),
+                ('951323243004', generate_password_hash('951323243004'), 'student', '951323243004', 'Divya Prakash', 'divya.p@jacsi.edu.in'),
+                ('951323243005', generate_password_hash('951323243005'), 'student', '951323243005', 'Eshwar V', 'eshwar.v@jacsi.edu.in')
             ]
             cur.executemany("INSERT INTO users (username, password, role, student_id, name, email) VALUES (?, ?, ?, ?, ?, ?)", default_students)
 
@@ -437,23 +437,20 @@ class IAMDatabase:
                 conn.close()
 
     def bulk_sync_students(self, students_list: List[Dict[str, Any]]) -> Dict[str, Any]:
-        """Bulk provision or update student credentials in IAM DB with Roll No as Username and DOB as Password."""
+        """Bulk provision or update student credentials in IAM DB with Roll No as both Username and Password."""
         created, updated = 0, 0
         for s in students_list:
             s_id = str(s.get('Student ID') or s.get('student_id') or s.get('roll_no', '')).strip()
             name = str(s.get('Name') or s.get('name', '')).strip() or f"Student {s_id}"
             email = str(s.get('Email') or s.get('email', '')).strip() or f"{s_id}@jacsi.edu.in"
-            dob = str(s.get('DOB') or s.get('dob', '')).strip()
-            password = str(s.get('password', '')).strip() or dob or s_id
+            password = str(s.get('password', '')).strip() or s_id
 
             if not s_id:
                 continue
 
             existing = self.get_user_by_student_id(s_id)
             if existing:
-                # Update details and password if DOB provided
-                if dob:
-                    self.update_user_password(s_id, password)
+                self.update_user_password(s_id, password)
                 updated += 1
             else:
                 self.register_user(

@@ -1,37 +1,45 @@
 {% extends "base.html" %}
 
-{% block title %}Email Alerts — JACSI Staff Portal{% endblock %}
-{% block header_title %}Student Risk Advisory &amp; Email Notifications{% endblock %}
+{% block title %}Alerts (Student Email &amp; Parent WhatsApp) — JACSI Staff Portal{% endblock %}
+{% block header_title %}Student Email &amp; Parent WhatsApp Alert Center{% endblock %}
 
 {% block content %}
 <div class="card-apple" style="margin-bottom:24px;">
   <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:16px;">
     <div>
-      <div style="display:flex; align-items:center; gap:10px; margin-bottom:4px;">
-        <h3 class="card-title" style="font-size:18px; margin:0;"><i data-lucide="mail" style="color:var(--color-accent);"></i> Automated Advisory Notifications</h3>
-        <span style="font-size:11px; font-weight:700; background:rgba(52, 199, 89, 0.12); color:#248A3D; border:1px solid rgba(52, 199, 89, 0.3); border-radius:20px; padding:2px 8px; display:inline-flex; align-items:center; gap:4px;">
-          <span style="width:6px; height:6px; border-radius:50%; background:#34C759; display:inline-block;"></span> Auto-Dispatch: Active
+      <div style="display:flex; align-items:center; gap:10px; margin-bottom:6px; flex-wrap:wrap;">
+        <h3 class="card-title" style="font-size:18px; margin:0;">
+          <i data-lucide="bell-ring" style="color:var(--color-accent);"></i> Dual-Channel Risk Alerts
+        </h3>
+        <span class="badge-status badge-email" style="font-size:11px; padding:2px 9px;">
+          <i data-lucide="mail" style="width:12px; height:12px;"></i> Student Email: Active
+        </span>
+        <span class="badge-status badge-whatsapp" style="font-size:11px; padding:2px 9px;">
+          <i data-lucide="message-circle" style="width:12px; height:12px;"></i> Parent WhatsApp: {{ 'Active' if parent_whatsapp_enabled else 'Manual Only' }}
         </span>
       </div>
       <p style="font-size:13px; color:var(--text-secondary); margin:0;">
-        Students evaluated as <strong>At Risk</strong> or <strong>Early Warning</strong> receive tailored advisory emails. Configure SMTP and alert templates in <a href="{{ url_for('settings') }}" style="color:var(--color-accent); font-weight:600; text-decoration:none;">Settings &rarr;</a>
+        Dispatches academic risk advisories to <strong>Student Email</strong> and <strong>Parent WhatsApp Number</strong>. Configure SMTP &amp; WhatsApp gateway in <a href="{{ url_for('settings') }}" style="color:var(--color-accent); font-weight:600; text-decoration:none;">System Settings &rarr;</a>
       </p>
     </div>
-    <div style="display:flex; align-items:center; gap:12px;">
+    <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
       <span id="alerts-count-badge" class="badge-status badge-warning">{{ students|length }} requiring notice</span>
-      <button onclick="sendBulkAlerts(this)" class="btn-apple btn-primary-apple">
-        <i data-lucide="send"></i> Dispatch All Pending Alerts
+      <button onclick="sendBulkAlerts(this)" class="btn-apple btn-primary-apple btn-sm" style="padding:10px 16px;">
+        <i data-lucide="mail"></i> Email All Students
+      </button>
+      <button onclick="sendBulkParentWhatsApp(this)" class="btn-apple btn-whatsapp btn-sm" style="padding:10px 16px;">
+        <i data-lucide="message-circle"></i> WhatsApp All Parents
       </button>
     </div>
   </div>
 </div>
 
-<div class="card-apple">
+<div class="card-apple" style="margin-bottom:24px;">
   <!-- Search & Filter Controls -->
   <div class="filter-toolbar" style="margin-bottom:18px;">
     <div class="filter-group" style="flex:2; min-width:220px;">
       <label for="alert-search"><i data-lucide="search" style="width:14px; height:14px; vertical-align:middle;"></i> Search:</label>
-      <input type="text" id="alert-search" class="form-input" placeholder="Search ID, name, email...">
+      <input type="text" id="alert-search" class="form-input" placeholder="Search ID, name, email, parent WA...">
     </div>
     <div class="filter-group">
       <label for="alert-status"><i data-lucide="shield-alert" style="width:14px; height:14px; vertical-align:middle;"></i> Status:</label>
@@ -52,9 +60,11 @@
         <tr>
           <th class="alert-sort-th" data-col="id" style="cursor:pointer;">Student ID <span class="sort-ind">▲</span></th>
           <th class="alert-sort-th" data-col="name" style="cursor:pointer;">Student Name <span class="sort-ind">⇅</span></th>
-          <th>Email Address</th>
+          <th>Student Email</th>
+          <th>Parent WhatsApp</th>
+          <th>Assessment Snapshot</th>
           <th class="alert-sort-th" data-col="status" style="cursor:pointer; text-align:center;">Standing <span class="sort-ind">⇅</span></th>
-          <th style="text-align:right;">Action</th>
+          <th style="text-align:right; min-width:260px;">Dispatch Actions</th>
         </tr>
       </thead>
       <tbody id="alertsTbody">
@@ -63,32 +73,67 @@
             data-id="{{ s.get('Student ID', '')|lower }}"
             data-name="{{ s.get('Name', '')|lower }}"
             data-email="{{ s.get('Email', '')|lower }}"
+            data-parent="{{ s.get('Parent Phone', '')|lower }}"
             data-status="{{ s.get('Status', '')|lower }}">
           <td style="font-weight:700; color:var(--color-accent); font-family:monospace;">{{ s.get('Student ID') }}</td>
-          <td style="font-weight:600; color:var(--text-primary);">{{ s.get('Name') }}</td>
-          <td style="color:var(--text-secondary); font-size:13px;">{{ s.get('Email') }}</td>
+          <td style="font-weight:600; color:var(--text-primary);">
+            <div>{{ s.get('Name') }}</div>
+            <div style="font-size:11px; color:var(--text-muted);">{{ s.get('Department') }}</div>
+          </td>
+          <td style="color:var(--text-secondary); font-size:12px;">{{ s.get('Email') or '—' }}</td>
+          <td>
+            {% if s.get('Parent Phone') %}
+              <span class="badge-status badge-whatsapp" style="font-size:11px; padding:3px 9px;">
+                <i data-lucide="phone" style="width:11px; height:11px;"></i> {{ s.get('Parent Phone') }}
+              </span>
+            {% else %}
+              <span class="badge-status" style="background:rgba(245,158,11,0.1); color:#B45309; font-size:11px; padding:3px 8px;">Not Recorded</span>
+            {% endif %}
+          </td>
+          <td style="font-size:12px;">
+            <div>
+              <strong>Att:</strong> {{ "%.1f"|format(s.get('Attendance', 0)|float) }}% &bull;
+              <strong>Int:</strong> {{ "%.1f"|format(s.get('Internal Marks', 0)|float) }}/40
+            </div>
+            <div style="font-size:11px; color:var(--text-muted);">
+              IAT1: {{ "%.0f"|format(s.get('IAT 1', 0)|float) }}/50 &bull;
+              IAT2: {{ "%.0f"|format(s.get('IAT 2', 0)|float) }}/50 &bull;
+              MCQ: {{ "%.0f"|format(s.get('MCQ', 0)|float) }}/20
+            </div>
+          </td>
           <td style="text-align:center;">
             <span class="badge-status badge-{{ 'warning' if s.get('Status') == 'Warning' else 'risk' }}">
               <span class="dot"></span> {{ s.get('Status') }}
             </span>
           </td>
-          <td style="text-align:right;">
-            <button onclick="sendSingleAlert('{{ s.get('Student ID') }}', this)" class="btn-apple btn-secondary-apple btn-sm">
-              <i data-lucide="mail"></i> Send Advisory &rarr;
-            </button>
+          <td style="text-align:right; white-space:nowrap;">
+            <div style="display:inline-flex; gap:6px; align-items:center; justify-content:flex-end;">
+              <button onclick="sendSingleAlert('{{ s.get('Student ID') }}', this)" class="btn-apple btn-secondary-apple btn-sm" title="Send email to student">
+                <i data-lucide="mail"></i> Email
+              </button>
+              <button onclick="sendParentWhatsApp('{{ s.get('Student ID') }}', this)" class="btn-apple btn-whatsapp btn-sm"
+                      {% if not s.get('Parent Phone') %}disabled title="Add Parent WhatsApp number in Student Directory first"{% else %}title="Send automated WhatsApp alert to parent"{% endif %}>
+                <i data-lucide="message-circle"></i> Parent WA
+              </button>
+              {% if s.get('whatsapp_url') %}
+              <a href="{{ s.get('whatsapp_url') }}" target="_blank" rel="noopener noreferrer" class="btn-apple btn-whatsapp-outline btn-sm" title="Open pre-filled WhatsApp chat">
+                <i data-lucide="external-link"></i>
+              </a>
+              {% endif %}
+            </div>
           </td>
         </tr>
         {% else %}
         <tr>
-          <td colspan="5" style="text-align:center; padding:36px; color:var(--text-muted);">
+          <td colspan="7" style="text-align:center; padding:36px; color:var(--text-muted);">
             <i data-lucide="check-circle" style="width:36px; height:36px; color:var(--color-good); margin-bottom:8px; display:inline-block;"></i>
             <p style="font-weight:600; font-size:15px; margin-bottom:4px; color:var(--text-primary);">All Students in Good Standing</p>
-            <p style="font-size:13px; margin:0;">No students currently require risk email alerts.</p>
+            <p style="font-size:13px; margin:0;">No students currently require risk alerts.</p>
           </td>
         </tr>
         {% endfor %}
         <tr id="alert-no-match" class="hidden">
-          <td colspan="5" style="text-align:center; padding:32px; color:var(--text-muted);">
+          <td colspan="7" style="text-align:center; padding:32px; color:var(--text-muted);">
             <p style="font-size:14px; margin:0;">No students match the search filter.</p>
           </td>
         </tr>
@@ -97,8 +142,70 @@
   </div>
 </div>
 
+<!-- Dispatch Audit Log Table -->
+<div class="card-apple">
+  <div class="section-heading" style="margin-bottom:14px;">
+    <div>
+      <h3 class="card-title" style="font-size:17px; margin:0;">
+        <i data-lucide="history" style="color:var(--color-accent);"></i> Recent Alert Dispatch History
+      </h3>
+      <p class="card-subtext">Audit trail of Student Email &amp; Parent WhatsApp advisories sent from staff_db</p>
+    </div>
+    <span class="badge-status" style="background:var(--bg-segmented); color:var(--text-secondary);">{{ logs|length if logs else 0 }} logged</span>
+  </div>
+
+  <div class="table-responsive">
+    <table class="table-apple table-compact">
+      <thead>
+        <tr>
+          <th>Timestamp</th>
+          <th>Student ID</th>
+          <th>Channel</th>
+          <th>Recipient</th>
+          <th>Risk Status</th>
+          <th>Details</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for log in (logs or []) %}
+        <tr>
+          <td style="font-size:12px; color:var(--text-muted); white-space:nowrap;">{{ log.sent_at }}</td>
+          <td style="font-weight:700; font-family:monospace; color:var(--color-accent);">{{ log.student_id }}</td>
+          <td>
+            {% set ch = log.channel or 'Email' %}
+            <span class="badge-status {{ 'badge-whatsapp' if ch == 'WhatsApp' else 'badge-email' }}" style="font-size:11px; padding:2px 8px;">
+              {{ ch }}
+            </span>
+          </td>
+          <td style="font-size:12px;">
+            {{ log.parent_phone if (log.channel == 'WhatsApp' and log.parent_phone) else (log.email or log.parent_phone or '—') }}
+          </td>
+          <td>
+            <span class="badge-status badge-{{ 'warning' if log.risk_status == 'Warning' else 'risk' }}" style="font-size:11px; padding:2px 8px;">
+              {{ log.risk_status }}
+            </span>
+          </td>
+          <td style="font-size:12px; color:var(--text-secondary); max-width:360px;">{{ log.message }}</td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="6" style="text-align:center; padding:28px; color:var(--text-muted);">
+            No alerts dispatched yet. Send a Student Email or Parent WhatsApp alert above to record history.
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
 <script>
 const getCsrfToken = () => document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+
+function notify(msg, type = 'info') {
+  if (window.showToast) window.showToast(msg, type);
+  else alert(msg);
+}
 
 async function sendSingleAlert(studentId, btn) {
   const origText = btn ? btn.innerHTML : '';
@@ -117,9 +224,38 @@ async function sendSingleAlert(studentId, btn) {
       body: JSON.stringify({ student_id: studentId })
     });
     const data = await res.json();
-    alert(data.message || (data.success ? 'Alert email dispatched successfully!' : 'Failed to send alert.'));
-  } catch(e) {
-    alert('Error sending alert: ' + e);
+    notify(data.message || (data.success ? 'Student email dispatched!' : 'Failed to send email.'), data.success ? 'success' : 'error');
+  } catch (e) {
+    notify('Error sending student email: ' + e, 'error');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = origText;
+      if (window.lucide) lucide.createIcons();
+    }
+  }
+}
+
+async function sendParentWhatsApp(studentId, btn) {
+  const origText = btn ? btn.innerHTML : '';
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i data-lucide="loader" class="spin"></i> Sending...';
+    if (window.lucide) lucide.createIcons();
+  }
+  try {
+    const res = await fetch('/api/send-parent-whatsapp', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRF-Token': getCsrfToken()
+      },
+      body: JSON.stringify({ student_id: studentId })
+    });
+    const data = await res.json();
+    notify(data.message || (data.success ? 'Parent WhatsApp alert dispatched!' : 'Failed to send WhatsApp alert.'), data.success ? 'success' : 'error');
+  } catch (e) {
+    notify('Error sending Parent WhatsApp alert: ' + e, 'error');
   } finally {
     if (btn) {
       btn.disabled = false;
@@ -130,11 +266,11 @@ async function sendSingleAlert(studentId, btn) {
 }
 
 async function sendBulkAlerts(btn) {
-  if (!confirm('Are you sure you want to dispatch advisory emails to all Warning and At-Risk students?')) return;
+  if (!confirm('Dispatch advisory emails to all Warning and At-Risk students?')) return;
   const origText = btn ? btn.innerHTML : '';
   if (btn) {
     btn.disabled = true;
-    btn.innerHTML = '<i data-lucide="loader" class="spin"></i> Dispatching Batch...';
+    btn.innerHTML = '<i data-lucide="loader" class="spin"></i> Sending...';
     if (window.lucide) lucide.createIcons();
   }
   try {
@@ -147,9 +283,39 @@ async function sendBulkAlerts(btn) {
       body: JSON.stringify({})
     });
     const data = await res.json();
-    alert(data.message || (data.success ? 'All batch alerts dispatched successfully!' : 'Bulk dispatch completed with errors.'));
-  } catch(e) {
-    alert('Error during bulk dispatch: ' + e);
+    notify(data.message || 'Bulk student emails dispatched!', data.success ? 'success' : 'error');
+  } catch (e) {
+    notify('Error during bulk email dispatch: ' + e, 'error');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = origText;
+      if (window.lucide) lucide.createIcons();
+    }
+  }
+}
+
+async function sendBulkParentWhatsApp(btn) {
+  if (!confirm('Dispatch Parent WhatsApp alerts for all Warning and At-Risk students with a recorded parent number?')) return;
+  const origText = btn ? btn.innerHTML : '';
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i data-lucide="loader" class="spin"></i> Dispatching...';
+    if (window.lucide) lucide.createIcons();
+  }
+  try {
+    const res = await fetch('/api/send-bulk-parent-whatsapp', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRF-Token': getCsrfToken()
+      },
+      body: JSON.stringify({})
+    });
+    const data = await res.json();
+    notify(data.message || 'Bulk Parent WhatsApp alerts dispatched!', data.success ? 'success' : 'error');
+  } catch (e) {
+    notify('Error during bulk WhatsApp dispatch: ' + e, 'error');
   } finally {
     if (btn) {
       btn.disabled = false;
@@ -180,9 +346,10 @@ document.addEventListener('DOMContentLoaded', function () {
       const id = r.getAttribute('data-id') || '';
       const name = r.getAttribute('data-name') || '';
       const email = r.getAttribute('data-email') || '';
+      const parent = r.getAttribute('data-parent') || '';
       const status = r.getAttribute('data-status') || '';
 
-      const matchQ = !q || id.includes(q) || name.includes(q) || email.includes(q);
+      const matchQ = !q || id.includes(q) || name.includes(q) || email.includes(q) || parent.includes(q);
       const matchSt = (st === 'all') || status.includes(st) || st.includes(status);
 
       if (matchQ && matchSt) {

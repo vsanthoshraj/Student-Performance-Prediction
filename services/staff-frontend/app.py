@@ -378,10 +378,19 @@ def analytics():
 def alerts():
     try:
         res = backend_request('GET', '/api/v1/staff/alerts', timeout=10)
-        students_list = res.json().get('students', []) if res.status_code == 200 else []
+        payload = res.json() if res.status_code == 200 else {}
+        students_list = payload.get('students', [])
+        alert_logs = payload.get('logs', [])
+        parent_wa_enabled = payload.get('parent_whatsapp_enabled', True)
     except Exception:
-        students_list = []
-    return render_template('alerts.html', students=students_list, active_page='alerts')
+        students_list, alert_logs, parent_wa_enabled = [], [], True
+    return render_template(
+        'alerts.html',
+        students=students_list,
+        logs=alert_logs,
+        parent_whatsapp_enabled=parent_wa_enabled,
+        active_page='alerts'
+    )
 
 @app.route('/settings', methods=['GET', 'POST'])
 def settings():
@@ -486,6 +495,19 @@ def api_send_email():
 @app.route('/api/send-bulk-emails', methods=['POST'])
 def api_send_bulk_emails():
     return json_proxy('POST', '/api/v1/staff/send-bulk-alerts', json=request.get_json(silent=True) or {}, timeout=60)
+
+@app.route('/api/send-parent-whatsapp', methods=['POST'])
+def api_send_parent_whatsapp():
+    return json_proxy('POST', '/api/v1/staff/send-parent-whatsapp', json=request.get_json(silent=True) or {}, timeout=15)
+
+@app.route('/api/send-bulk-parent-whatsapp', methods=['POST'])
+def api_send_bulk_parent_whatsapp():
+    return json_proxy('POST', '/api/v1/staff/send-bulk-parent-whatsapp', json=request.get_json(silent=True) or {}, timeout=60)
+
+@app.route('/api/staff/student-marks/<student_id>', methods=['GET'])
+def api_staff_student_marks(student_id):
+    sem = request.args.get('sem', 5, type=int)
+    return json_proxy('GET', f'/api/v1/staff/student-marks/{student_id}?sem={sem}', timeout=8)
 
 @app.route('/api/staff/add', methods=['POST'])
 def api_add_staff():

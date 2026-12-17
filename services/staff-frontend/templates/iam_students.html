@@ -36,7 +36,7 @@
         </div>
       </div>
       <div style="margin-top:12px; font-size:12px; color:var(--text-secondary);">
-        Roll No &amp; DOB login enabled
+        Roll No = Username &amp; Password
       </div>
     </div>
 
@@ -91,7 +91,7 @@
           Student Identity &amp; Access Governance
         </h3>
         <p style="font-size:13px; color:var(--text-secondary); margin:4px 0 0 0;">
-          Students authenticate using their <strong>Roll Number</strong> as Username and <strong>Date of Birth (DOB)</strong> as Password.
+          Students authenticate using the same <strong>Roll Number</strong> as both Username and default Password.
         </p>
       </div>
 
@@ -155,7 +155,7 @@
             <th style="padding:12px 14px;">Student Name</th>
             <th style="padding:12px 14px;">Department &amp; Year</th>
             <th style="padding:12px 14px;">Registered Email</th>
-            <th style="padding:12px 14px;">DOB (Password)</th>
+            <th style="padding:12px 14px;">Default Password</th>
             <th style="padding:12px 14px;">IAM Status</th>
             <th style="padding:12px 14px; text-align:right;">Access Controls</th>
           </tr>
@@ -172,7 +172,7 @@
                 <code style="background:#F5F5F7; padding:3px 8px; border-radius:6px; font-size:12px; color:var(--color-accent); font-weight:700; border:1px solid var(--border-light);">
                   {{ s.student_id }}
                 </code>
-                <button type="button" onclick="navigator.clipboard.writeText('{{ s.student_id }}'); alert('Copied Roll No {{ s.student_id }}');" title="Copy Roll Number"
+                <button type="button" onclick="navigator.clipboard.writeText('{{ s.student_id }}'); if(window.showToast) window.showToast('Copied Roll No {{ s.student_id }}', 'success');" title="Copy Roll Number"
                         style="background:none; border:none; cursor:pointer; color:var(--text-muted); padding:2px;">
                   <i data-lucide="copy" style="width:13px; height:13px;"></i>
                 </button>
@@ -196,17 +196,11 @@
               {{ s.email }}
             </td>
 
-            <!-- DOB Password Status -->
+            <!-- Default Password Status -->
             <td style="padding:14px;">
-              {% if s.dob %}
-                <span style="display:inline-flex; align-items:center; gap:5px; background:rgba(52,199,89,0.1); color:var(--color-good-hover); padding:3px 8px; border-radius:6px; font-weight:700; font-size:11px;">
-                  <i data-lucide="calendar" style="width:12px; height:12px;"></i> {{ s.dob }}
-                </span>
-              {% else %}
-                <span style="display:inline-flex; align-items:center; gap:5px; background:#FFF4E5; color:#D97706; padding:3px 8px; border-radius:6px; font-weight:700; font-size:11px;">
-                  <i data-lucide="key" style="width:12px; height:12px;"></i> Standard Default
-                </span>
-              {% endif %}
+              <span style="display:inline-flex; align-items:center; gap:5px; background:rgba(52,199,89,0.1); color:var(--color-good-hover); padding:3px 8px; border-radius:6px; font-weight:700; font-size:11px;">
+                <i data-lucide="key" style="width:12px; height:12px;"></i> Same as Roll No ({{ s.student_id }})
+              </span>
             </td>
 
             <!-- Account Status -->
@@ -234,20 +228,20 @@
                 
                 <!-- Quick Test Button -->
                 <button type="button" class="btn-apple" title="Test Login for this Student"
-                        onclick="prefillTestAuth('{{ s.student_id }}', '{{ s.dob or s.student_id }}')"
+                        onclick="prefillTestAuth('{{ s.student_id }}', '{{ s.student_id }}')"
                         style="padding:6px 10px; font-size:11px; background:#F0F7FF; color:var(--color-accent); border:1px solid rgba(0,122,255,0.2); border-radius:8px; font-weight:700; cursor:pointer;">
                   <i data-lucide="zap" style="width:12px; height:12px; vertical-align:middle;"></i> Test
                 </button>
 
-                <!-- Reset Password to DOB Form -->
+                <!-- Reset Password to Roll Number Form -->
                 <form action="{{ url_for('staff_iam_reset_password') }}" method="POST" style="margin:0; display:inline;"
-                      onsubmit="return confirm('Reset password for {{ s.name }} ({{ s.student_id }}) to their official DOB ({{ s.dob or "Default DOB" }})?');">
+                      onsubmit="return confirm('Reset password for {{ s.name }} ({{ s.student_id }}) to match their Roll Number ({{ s.student_id }})?');">
                   <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token', '') }}">
                   <input type="hidden" name="student_id" value="{{ s.student_id }}">
-                  <input type="hidden" name="dob" value="{{ s.dob }}">
-                  <button type="submit" class="btn-apple" title="Reset Password to official DOB"
+                  <input type="hidden" name="new_password" value="{{ s.student_id }}">
+                  <button type="submit" class="btn-apple" title="Reset Password to match Roll Number"
                           style="padding:6px 10px; font-size:11px; background:#F5F5F7; color:var(--text-secondary); border:1px solid var(--border-light); border-radius:8px; font-weight:600; cursor:pointer;">
-                    <i data-lucide="rotate-ccw" style="width:12px; height:12px; vertical-align:middle;"></i> Reset DOB
+                    <i data-lucide="rotate-ccw" style="width:12px; height:12px; vertical-align:middle;"></i> Reset Default
                   </button>
                 </form>
 
@@ -341,10 +335,10 @@
       </div>
 
       <div style="margin-bottom:18px;">
-        <label style="display:block; font-size:12px; font-weight:700; margin-bottom:5px; color:var(--text-primary);">Password / Date of Birth (DOB)</label>
-        <input type="text" id="testPassword" required placeholder="e.g. 15-05-2005 or 15052005"
+        <label style="display:block; font-size:12px; font-weight:700; margin-bottom:5px; color:var(--text-primary);">Password</label>
+        <input type="text" id="testPassword" required placeholder="Same as Roll Number (e.g. 951323243001)"
                class="form-input" style="width:100%; padding:10px 12px; border-radius:8px; border:1px solid var(--border-light); font-size:13px;">
-        <span style="font-size:11px; color:var(--text-muted); margin-top:3px; display:block;">Supported formats: DD-MM-YYYY, DD/MM/YYYY, YYYY-MM-DD, or DDMMYYYY</span>
+        <span style="font-size:11px; color:var(--text-muted); margin-top:3px; display:block;">Default password is the same as Student Roll Number</span>
       </div>
 
       <!-- Test Result Box -->
@@ -425,7 +419,7 @@
           <label style="display:block; font-size:12px; font-weight:700; margin-bottom:5px; color:var(--text-primary);">Date of Birth (DOB) *</label>
           <input type="text" name="dob" required placeholder="DD-MM-YYYY or YYYY-MM-DD"
                  class="form-input" style="width:100%; padding:10px 12px; border-radius:8px; border:1px solid var(--border-light); font-size:13px;">
-          <span style="font-size:10px; color:var(--text-muted);">Will be set as student's password</span>
+          <span style="font-size:10px; color:var(--text-muted);">Password defaults to Roll Number (same as username)</span>
         </div>
         <div>
           <label style="display:block; font-size:12px; font-weight:700; margin-bottom:5px; color:var(--text-primary);">Email ID</label>

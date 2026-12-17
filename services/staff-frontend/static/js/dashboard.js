@@ -64,21 +64,23 @@ function initMetricsChart() {
   const att = parseFloat(chartEl.dataset.att || '0');
   const marks = parseFloat(chartEl.dataset.marks || '0');
   const ass = parseFloat(chartEl.dataset.ass || '0');
+  const internalPct = parseFloat(chartEl.dataset.internal || '0');
 
   new Chart(chartEl, {
     type: 'bar',
     data: {
-      labels: ['Avg Attendance (%)', 'Avg Marks (/100)', 'Avg Assignment (%)'],
+      labels: ['Attendance (%)', 'Internal (%)', 'Avg Marks (/100)', 'Assignment (%)'],
       datasets: [{
         label: 'Cohort Average',
-        data: [att, marks, ass],
+        data: [att, internalPct, marks, ass],
         backgroundColor: [
           'rgba(0, 122, 255, 0.85)',
+          'rgba(14, 165, 233, 0.85)',
           'rgba(88, 86, 214, 0.85)',
           'rgba(52, 199, 89, 0.85)'
         ],
         borderRadius: 8,
-        barThickness: 36
+        barThickness: 34
       }]
     },
     options: {
@@ -142,7 +144,7 @@ function initDashboardTableFilter() {
 
     // Sort visible rows
     visibleRows.sort((a, b) => {
-      if (sortField === 'att' || sortField === 'marks' || sortField === 'risk') {
+      if (sortField === 'att' || sortField === 'marks' || sortField === 'risk' || sortField === 'internal') {
         const valA = parseFloat(a.getAttribute(`data-${sortField}`)) || 0;
         const valB = parseFloat(b.getAttribute(`data-${sortField}`)) || 0;
         return sortAscending ? valA - valB : valB - valA;
@@ -185,3 +187,36 @@ function initDashboardTableFilter() {
     });
   });
 }
+
+window.exportDashboardCsv = function() {
+  const rows = Array.from(document.querySelectorAll('#dashStudentsTbody .dash-student-row'))
+    .filter(r => r.style.display !== 'none');
+  if (!rows.length) {
+    if (window.showToast) window.showToast('No visible student rows to export.', 'warning');
+    return;
+  }
+  const header = ['Student ID', 'Name', 'Department', 'Batch', 'Parent WhatsApp', 'Attendance %', 'Internal (/40)', 'Avg Marks', 'Risk Score', 'Status'];
+  const lines = [header.join(',')];
+  rows.forEach(r => {
+    const cells = r.querySelectorAll('td');
+    const vals = [
+      r.getAttribute('data-id') || '',
+      (cells[1]?.querySelector('div')?.textContent || '').trim(),
+      (cells[2]?.textContent || '').trim(),
+      r.getAttribute('data-batch') || '',
+      r.getAttribute('data-parent') || '',
+      r.getAttribute('data-att') || '0',
+      r.getAttribute('data-internal') || '0',
+      r.getAttribute('data-marks') || '0',
+      r.getAttribute('data-risk') || '0',
+      r.getAttribute('data-status') || ''
+    ].map(v => `"${String(v).replace(/"/g, '""')}"`);
+    lines.push(vals.join(','));
+  });
+  const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = 'edusense_cohort_summary.csv';
+  link.click();
+  if (window.showToast) window.showToast(`Exported ${rows.length} student records to CSV.`, 'success');
+};

@@ -42,6 +42,28 @@ class AcademicEngine:
         else:
             return 'U', 0
 
+    @staticmethod
+    def compute_internal_marks(
+        iat1: float = 0.0,
+        iat2: float = 0.0,
+        mcq: float = 0.0,
+        assignment: float = 0.0,
+    ) -> float:
+        def _clamp(val, max_val):
+            try:
+                num = float(val or 0.0)
+            except (ValueError, TypeError):
+                num = 0.0
+            return min(float(max_val), max(0.0, num))
+
+        c_iat1 = _clamp(iat1, 50.0)
+        c_iat2 = _clamp(iat2, 50.0)
+        c_mcq = _clamp(mcq, 20.0)
+        c_ass = _clamp(assignment, 20.0)
+
+        internal = (c_iat1 / 50.0) * 12.0 + (c_iat2 / 50.0) * 12.0 + (c_mcq / 20.0) * 8.0 + (c_ass / 20.0) * 8.0
+        return round(min(40.0, max(0.0, internal)), 1)
+
     @classmethod
     def calculate_sgpa(cls, subjects: List[Dict[str, Any]]) -> Dict[str, Any]:
         if not subjects:
@@ -67,10 +89,26 @@ class AcademicEngine:
             sub_copy = dict(sub)
             credits = int(sub_copy.get('credits', 3) or 3)
 
+            iat1 = float(sub_copy.get('iat1', 0.0) or 0.0)
+            iat2 = float(sub_copy.get('iat2', 0.0) or 0.0)
+            mcq = float(sub_copy.get('mcq', 0.0) or 0.0)
+            assignment = float(sub_copy.get('assignment', 0.0) or 0.0)
+            raw_internal = sub_copy.get('internal_marks')
+            if (raw_internal is None or float(raw_internal or 0.0) == 0.0) and any(v > 0 for v in (iat1, iat2, mcq, assignment)):
+                internal = cls.compute_internal_marks(iat1, iat2, mcq, assignment)
+                sub_copy['internal_marks'] = internal
+            else:
+                internal = float(raw_internal or 0.0)
+
+            sub_copy['iat1'] = round(iat1, 1)
+            sub_copy['iat2'] = round(iat2, 1)
+            sub_copy['mcq'] = round(mcq, 1)
+            sub_copy['assignment'] = round(assignment, 1)
+            sub_copy['internal_marks'] = round(internal, 1)
+
             if 'total_marks' in sub_copy and sub_copy['total_marks'] is not None:
                 tot = float(sub_copy['total_marks'])
             else:
-                internal = float(sub_copy.get('internal_marks', 0.0) or 0.0)
                 external = float(sub_copy.get('external_marks', 0.0) or 0.0)
                 tot = round(internal + external, 1)
 

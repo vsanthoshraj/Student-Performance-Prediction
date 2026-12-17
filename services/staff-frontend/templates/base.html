@@ -9,12 +9,20 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    (function() {
+      const savedTheme = localStorage.getItem('edusense_theme');
+      if (savedTheme === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+    })();
+  </script>
 </head>
 <body>
+  <div id="sidebarOverlay" class="sidebar-overlay" onclick="toggleMobileSidebar(false)"></div>
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
   <div class="app-container">
     
     <!-- Staff Sidebar Navigation -->
-    <aside class="app-sidebar">
+    <aside class="app-sidebar" id="appSidebar">
       <div class="brand-header">
         <div class="brand-icon">✦</div>
         <div>
@@ -43,7 +51,7 @@
           <i data-lucide="bar-chart-3"></i> Risk Analytics
         </a>
         <a href="{{ url_for('alerts') }}" class="nav-item {% if active_page == 'alerts' %}active{% endif %}">
-          <i data-lucide="mail-warning"></i> Email Alerts
+          <i data-lucide="bell-ring"></i> Alerts (Email &amp; WA)
         </a>
         <a href="{{ url_for('management') }}" class="nav-item {% if active_page == 'management' %}active{% endif %}">
           <i data-lucide="user-cog"></i> Master Data
@@ -74,11 +82,17 @@
     <!-- Main Viewport -->
     <main class="main-viewport">
       <header class="top-navbar">
-        <div style="display:flex; align-items:center; gap:16px;">
+        <div style="display:flex; align-items:center; gap:12px;">
+          <button type="button" class="icon-btn-nav sidebar-toggle-btn" onclick="toggleMobileSidebar()" aria-label="Toggle navigation menu">
+            <i data-lucide="menu" style="width:18px; height:18px;"></i>
+          </button>
           <span class="page-title">{% block header_title %}Staff Dashboard{% endblock %}</span>
         </div>
 
         <div class="user-profile-menu">
+          <button type="button" id="themeToggleBtn" class="icon-btn-nav" onclick="toggleTheme()" title="Toggle Light / Dark theme" aria-label="Toggle theme">
+            <i id="themeIcon" data-lucide="moon" style="width:16px; height:16px;"></i>
+          </button>
           <a href="/student" target="_blank" style="font-size:12px; font-weight:700; color:var(--color-accent); text-decoration:none; display:flex; align-items:center; gap:6px; padding:6px 12px; background:var(--color-accent-bg); border:1px solid var(--color-accent-border); border-radius:10px; transition:all 0.2s;">
             <i data-lucide="graduation-cap" style="width:15px; height:15px;"></i> Student Portal &nearr;
           </a>
@@ -134,7 +148,58 @@
     </div>
   </div>
 
-  <script>document.addEventListener('DOMContentLoaded', () => lucide.createIcons());</script>
+  <script>
+    function toggleMobileSidebar(force) {
+      const sb = document.getElementById('appSidebar');
+      const ov = document.getElementById('sidebarOverlay');
+      if (!sb || !ov) return;
+      const open = typeof force === 'boolean' ? force : !sb.classList.contains('open');
+      sb.classList.toggle('open', open);
+      ov.classList.toggle('open', open);
+    }
+
+    function syncThemeIcon() {
+      const icon = document.getElementById('themeIcon');
+      if (!icon) return;
+      const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+      icon.setAttribute('data-lucide', isDark ? 'sun' : 'moon');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function toggleTheme() {
+      const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+      if (isDark) {
+        document.documentElement.removeAttribute('data-theme');
+        localStorage.setItem('edusense_theme', 'light');
+      } else {
+        document.documentElement.setAttribute('data-theme', 'dark');
+        localStorage.setItem('edusense_theme', 'dark');
+      }
+      syncThemeIcon();
+    }
+
+    window.showToast = function(message, type = 'info', duration = 4500) {
+      const container = document.getElementById('toastContainer');
+      if (!container) return;
+      const el = document.createElement('div');
+      el.className = `toast-item toast-${type}`;
+      const iconName = type === 'success' ? 'check-circle-2' : (type === 'error' ? 'x-circle' : (type === 'warning' ? 'alert-triangle' : 'info'));
+      el.innerHTML = `<i data-lucide="${iconName}" style="width:17px; height:17px; flex-shrink:0; margin-top:1px;"></i><span style="flex:1;">${message}</span>`;
+      container.appendChild(el);
+      if (window.lucide) lucide.createIcons();
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateX(16px)';
+        el.style.transition = 'all 0.2s ease';
+        setTimeout(() => el.remove(), 220);
+      }, duration);
+    };
+
+    document.addEventListener('DOMContentLoaded', () => {
+      syncThemeIcon();
+      if (window.lucide) lucide.createIcons();
+    });
+  </script>
   <script src="{{ url_for('static', filename='js/chatbot.js') }}"></script>
 </body>
 </html>

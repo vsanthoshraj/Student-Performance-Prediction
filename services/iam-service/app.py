@@ -167,8 +167,7 @@ def create_app(config_class=Config):
         student_id = str(data.get('student_id') or data.get('roll_no', '')).strip()
         name = str(data.get('name', '')).strip()
         email = str(data.get('email', '')).strip()
-        dob = str(data.get('dob', '')).strip()
-        password = str(data.get('password', '')).strip() or dob or student_id
+        password = str(data.get('password', '')).strip() or student_id
 
         if not student_id or not name:
             return jsonify({'success': False, 'message': 'Student ID and Name are required.', 'error_code': 'VALIDATION_ERROR'}), 400
@@ -227,17 +226,16 @@ def create_app(config_class=Config):
 
     @app.route('/api/v1/iam/student/reset-password', methods=['POST'])
     def reset_student_password():
-        """Reset student password (default to DOB if new_password not explicitly provided)."""
+        """Reset student password (defaults to student_id / Roll Number if new_password not explicitly provided)."""
         data = request.get_json() or request.form or {}
         student_id = str(data.get('student_id') or data.get('username', '')).strip()
-        dob = str(data.get('dob', '')).strip()
-        new_password = str(data.get('new_password') or data.get('password') or dob).strip()
+        new_password = str(data.get('new_password') or data.get('password') or student_id).strip()
 
         if not student_id:
             return jsonify({'success': False, 'message': 'Student ID or Roll Number is required.'}), 400
 
         if not new_password:
-            return jsonify({'success': False, 'message': 'Password or DOB is required to reset.'}), 400
+            return jsonify({'success': False, 'message': 'New password or Roll Number is required to reset.'}), 400
 
         user = iam_db.get_user_by_student_id(student_id)
         if not user:

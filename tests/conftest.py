@@ -45,11 +45,11 @@ TEST_FIXTURE_STUDENTS = [
 ]
 
 TEST_FIXTURE_IAM_STUDENTS = [
-    ('951323243001', '15052005', 'student', '951323243001', 'Aarav Sharma', 'aarav.sharma@jacsi.edu.in'),
-    ('951323243002', '22082005', 'student', '951323243002', 'Bhavya Nair', 'bhavya.nair@jacsi.edu.in'),
-    ('951323243003', '10122004', 'student', '951323243003', 'Chandran R', 'chandran.r@jacsi.edu.in'),
-    ('951323243004', '05032005', 'student', '951323243004', 'Divya Prakash', 'divya.p@jacsi.edu.in'),
-    ('951323243005', '18112004', 'student', '951323243005', 'Eshwar V', 'eshwar.v@jacsi.edu.in')
+    ('951323243001', '951323243001', 'student', '951323243001', 'Aarav Sharma', 'aarav.sharma@jacsi.edu.in'),
+    ('951323243002', '951323243002', 'student', '951323243002', 'Bhavya Nair', 'bhavya.nair@jacsi.edu.in'),
+    ('951323243003', '951323243003', 'student', '951323243003', 'Chandran R', 'chandran.r@jacsi.edu.in'),
+    ('951323243004', '951323243004', 'student', '951323243004', 'Divya Prakash', 'divya.p@jacsi.edu.in'),
+    ('951323243005', '951323243005', 'student', '951323243005', 'Eshwar V', 'eshwar.v@jacsi.edu.in')
 ]
 
 @pytest.fixture

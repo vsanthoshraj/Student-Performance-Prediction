@@ -36,6 +36,7 @@ from services.excel_service import ExcelService
 from services.risk_service import RiskService
 from services.gemini_service import GeminiService
 from services.email_service import EmailService
+from services.alert_service import ParentWhatsAppService
 
 # Configure Structured Logging
 logging.basicConfig(
@@ -88,6 +89,18 @@ def create_app(config_class=Config):
         except Exception:
             return EmailService()
 
+    def get_current_whatsapp_service():
+        try:
+            s_db = staff_db.get_settings()
+            sid = s_db.get('twilio_account_sid', '')
+            tok = s_db.get('twilio_auth_token', '')
+            wa_num = s_db.get('twilio_whatsapp_number', '')
+            hook = s_db.get('alert_webhook_url', '')
+            tpl = s_db.get('whatsapp_alert_template') or s_db.get('sms_alert_template', '')
+            return ParentWhatsAppService(sid, tok, wa_num, hook, whatsapp_template=tpl)
+        except Exception:
+            return ParentWhatsAppService()
+
     def fetch_students_from_student_service():
         url = app.config.get('STUDENT_BACKEND_URL', 'http://student-backend:5002')
         try:
@@ -115,8 +128,7 @@ def create_app(config_class=Config):
                 'student_id': str(student_id),
                 'name': name,
                 'email': email,
-                'dob': dob or '',
-                'password': dob or ''
+                'password': str(student_id)
             }
             requests.post(f"{url}/api/v1/auth/register-student", json=payload, timeout=4)
         except Exception as e:
@@ -139,11 +151,14 @@ def create_app(config_class=Config):
                 return []
 
             email_srv = get_current_email_service()
+            wa_srv = get_current_whatsapp_service()
+            wa_enabled = str(s_db.get('enable_parent_whatsapp_alerts', s_db.get('enable_parent_sms_alerts', '1'))).strip().lower() not in ('0', 'false', 'no')
             dispatched = []
 
             for s in at_risk:
                 s_id = str(s.get('Student ID', '')).strip()
                 recipient = s.get('Email') or f"{s_id}@jacsi.edu.in"
+                parent_phone = str(s.get('Parent Phone') or s.get('parent_phone') or '').strip()
                 s_copy = dict(s)
                 s_copy['Email'] = recipient
 
@@ -153,13 +168,29 @@ def create_app(config_class=Config):
                         student_id=s_id,
                         email=recipient,
                         message=f"[{trigger_source}] {msg}",
-                        alert_type='Automated Risk Advisory',
-                        risk_status='At Risk'
+                        alert_type='Student Risk Email',
+                        risk_status='At Risk',
+                        parent_phone=parent_phone,
+                        channel='Email'
                     )
-                    dispatched.append({'student_id': s_id, 'email': recipient, 'success': True, 'msg': msg})
+                    dispatched.append({'student_id': s_id, 'email': recipient, 'channel': 'Email', 'success': True, 'msg': msg})
                 else:
                     logger.warning(f"Could not auto-send alert to {recipient}: {msg}")
-                    dispatched.append({'student_id': s_id, 'email': recipient, 'success': False, 'msg': msg})
+                    dispatched.append({'student_id': s_id, 'email': recipient, 'channel': 'Email', 'success': False, 'msg': msg})
+
+                if wa_enabled and parent_phone:
+                    wa_ok, wa_msg, _, _ = wa_srv.send_whatsapp_alert(s_copy)
+                    if wa_ok:
+                        staff_db.log_alert(
+                            student_id=s_id,
+                            email=recipient,
+                            message=f"[{trigger_source}] {wa_msg}",
+                            alert_type='Parent WhatsApp Alert',
+                            risk_status='At Risk',
+                            parent_phone=parent_phone,
+                            channel='WhatsApp'
+                        )
+                    dispatched.append({'student_id': s_id, 'parent_phone': parent_phone, 'channel': 'WhatsApp', 'success': wa_ok, 'msg': wa_msg})
 
             return dispatched
         except Exception as e:
@@ -340,18 +371,20 @@ def create_app(config_class=Config):
 
         dob = str(data.get('dob') or data.get('date_of_birth') or '').strip()
         phone = str(data.get('phone', '')).strip()
-        try:
-            attendance = float(data.get('attendance', 0.0)) if data.get('attendance') not in (None, '') else 0.0
-        except (ValueError, TypeError):
-            attendance = 0.0
-        try:
-            marks = float(data.get('marks', 0.0)) if data.get('marks') not in (None, '') else 0.0
-        except (ValueError, TypeError):
-            marks = 0.0
-        try:
-            assignment = float(data.get('assignment', 0.0)) if data.get('assignment') not in (None, '') else 0.0
-        except (ValueError, TypeError):
-            assignment = 0.0
+        parent_phone = str(data.get('parent_phone', '')).strip()
+        parent_email = str(data.get('parent_email', '')).strip()
+        def _flt(val):
+            try:
+                return float(val) if val not in (None, '') else 0.0
+            except (ValueError, TypeError):
+                return 0.0
+        attendance = _flt(data.get('attendance', 0.0))
+        marks = _flt(data.get('marks', 0.0))
+        assignment = _flt(data.get('assignment', 0.0))
+        iat1 = _flt(data.get('iat1', 0.0))
+        iat2 = _flt(data.get('iat2', 0.0))
+        mcq = _flt(data.get('mcq', 0.0))
+        internal_marks = _flt(data.get('internal_marks', 0.0))
 
         if not s_id or not name:
             return jsonify({'success': False, 'message': 'Student ID and Name are required.'}), 400
@@ -360,7 +393,9 @@ def create_app(config_class=Config):
             url = app.config.get('STUDENT_BACKEND_URL', 'http://student-backend:5002')
             requests.post(f"{url}/api/v1/student/add-single", json={
                 'student_id': s_id, 'name': name, 'email': email, 'dob': dob, 'department': dept, 'year': year, 'batch': batch,
-                'phone': phone, 'attendance': attendance, 'marks': marks, 'assignment': assignment
+                'phone': phone, 'parent_phone': parent_phone, 'parent_email': parent_email,
+                'attendance': attendance, 'marks': marks, 'assignment': assignment,
+                'iat1': iat1, 'iat2': iat2, 'mcq': mcq, 'internal_marks': internal_marks
             }, timeout=4)
             provision_iam_student(s_id, name, email, dob=dob)
             staff_actor = request.headers.get('X-Staff-Email', 'staff')
@@ -368,6 +403,23 @@ def create_app(config_class=Config):
             return jsonify({'success': True, 'message': f'Added student {name} ({s_id})'})
         except Exception as e:
             return jsonify({'success': False, 'message': str(e)}), 500
+
+    @app.route('/api/v1/staff/student-marks/<student_id>', methods=['GET'])
+    def staff_get_student_marks(student_id):
+        sem_no = request.args.get('sem', 5, type=int)
+        url = app.config.get('STUDENT_BACKEND_URL', 'http://student-backend:5002')
+        try:
+            res = requests.get(f"{url}/api/v1/student/profile/{student_id}?sem={sem_no}", timeout=5)
+            if res.status_code == 200:
+                payload = res.json()
+                return jsonify({
+                    'success': True,
+                    'sem_marks': payload.get('sem_marks', []),
+                    'student': payload.get('student', {})
+                })
+            return jsonify({'success': False, 'sem_marks': []}), res.status_code
+        except Exception as e:
+            return jsonify({'success': False, 'sem_marks': [], 'message': str(e)}), 503
 
     @app.route('/api/v1/staff/update-student', methods=['POST'])
     def update_student():
@@ -380,19 +432,6 @@ def create_app(config_class=Config):
             res = requests.post(f"{url}/api/v1/student/update", json=dict(data), timeout=5)
             r_json = res.json() if res.status_code == 200 else {}
             if res.status_code == 200 and r_json.get('success'):
-                # Sync updated DOB to IAM password
-                dob = str(data.get('dob') or data.get('date_of_birth') or '').strip()
-                iam_url = app.config.get('IAM_SERVICE_URL', 'http://iam-service:5000')
-                if dob:
-                    try:
-                        requests.post(f"{iam_url}/api/v1/iam/student/reset-password", json={
-                            'student_id': s_id,
-                            'new_password': dob,
-                            'dob': dob
-                        }, timeout=3)
-                    except Exception as iam_err:
-                        logger.debug(f"IAM password sync notice on update: {iam_err}")
-
                 staff_actor = request.headers.get('X-Staff-Email', 'staff')
                 staff_db.log_audit(staff_actor, 'UPDATE_STUDENT', 'STUDENT', s_id, f"Updated student profile {s_id}")
                 return jsonify({'success': True, 'message': f'Student {s_id} updated successfully.'})
@@ -492,19 +531,10 @@ def create_app(config_class=Config):
     def staff_iam_reset_password():
         data = request.get_json(silent=True) or (request.form.to_dict() if request.form else {}) or {}
         student_id = str(data.get('student_id', '')).strip()
-        new_password = str(data.get('new_password', '')).strip()
+        new_password = str(data.get('new_password', '')).strip() or student_id
 
-        # If no explicit password provided, fetch official DOB from student service
-        if not new_password:
-            raw_students = fetch_students_from_student_service() or []
-            match = next((s for s in raw_students if str(s.get('Student ID')) == student_id), None)
-            if match and match.get('DOB'):
-                new_password = match.get('DOB')
-            else:
-                new_password = str(data.get('dob', '')).strip()
-
-        if not new_password:
-            return jsonify({'success': False, 'message': 'Date of Birth (DOB) or new password is required.'}), 400
+        if not student_id:
+            return jsonify({'success': False, 'message': 'Student ID or Roll Number is required.'}), 400
 
         iam_url = app.config.get('IAM_SERVICE_URL', 'http://iam-service:5000')
         try:
@@ -667,18 +697,30 @@ def create_app(config_class=Config):
             'dept_stats': dept_stats
         })
 
-    # --- Alerts ---
+    # --- Alerts (Student Email + Parent WhatsApp) ---
     @app.route('/api/v1/staff/alerts', methods=['GET'])
     def get_alerts():
         raw_students = fetch_students_from_student_service()
         risk_srv = get_current_risk_service()
         students_list, _ = risk_srv.evaluate_dataset(raw_students)
-        target_students = [s for s in students_list if s.get('Status') in ['At Risk', 'Warning']]
+        wa_srv = get_current_whatsapp_service()
+        s_db = staff_db.get_settings()
+        wa_enabled = str(s_db.get('enable_parent_whatsapp_alerts', s_db.get('enable_parent_sms_alerts', '1'))).strip().lower() not in ('0', 'false', 'no')
+
+        target_students = []
+        for s in students_list:
+            if s.get('Status') in ['At Risk', 'Warning']:
+                s_item = dict(s)
+                s_item['whatsapp_url'] = wa_srv.build_whatsapp_url(s_item)
+                s_item['whatsapp_message'] = wa_srv.format_message(s_item)
+                target_students.append(s_item)
+
         logs = staff_db.get_alert_logs()
         return jsonify({
             'success': True,
             'students': target_students,
-            'logs': logs
+            'logs': logs,
+            'parent_whatsapp_enabled': wa_enabled
         })
 
     @app.route('/api/v1/staff/send-alert', methods=['POST'])
@@ -700,7 +742,11 @@ def create_app(config_class=Config):
         email_srv = get_current_email_service()
         success, msg = email_srv.send_alert(target_student)
         if success:
-            staff_db.log_alert(s_id, target_student.get('Email'), msg, risk_status=eval_res['status'])
+            staff_db.log_alert(
+                s_id, target_student.get('Email'), msg,
+                alert_type='Student Risk Email', risk_status=eval_res['status'],
+                parent_phone=target_student.get('Parent Phone', ''), channel='Email'
+            )
 
         return jsonify({'success': success, 'message': msg})
 
@@ -712,7 +758,73 @@ def create_app(config_class=Config):
 
         email_srv = get_current_email_service()
         succ, fail, summary = email_srv.send_bulk_alerts(students_list)
+        for s in students_list:
+            if s.get('Status') in ['At Risk', 'Warning'] and s.get('Email'):
+                staff_db.log_alert(
+                    str(s.get('Student ID', '')), s.get('Email'),
+                    f"[Bulk Student Email] Advisory dispatched to {s.get('Email')}",
+                    alert_type='Bulk Student Email', risk_status=s.get('Status', 'At Risk'),
+                    parent_phone=s.get('Parent Phone', ''), channel='Email'
+                )
         return jsonify({'success': True, 'message': summary, 'succeeded': succ, 'failed': fail})
+
+    @app.route('/api/v1/staff/send-parent-whatsapp', methods=['POST'])
+    def send_parent_whatsapp():
+        data = request.get_json() or {}
+        s_id = data.get('student_id')
+
+        raw_students = fetch_students_from_student_service()
+        target_student = next((s for s in raw_students if str(s.get('Student ID')) == str(s_id)), None)
+        if not target_student:
+            return jsonify({'success': False, 'message': 'Student not found.'}), 404
+
+        risk_srv = get_current_risk_service()
+        eval_res = risk_srv.evaluate_student(target_student)
+        target_student['Status'] = eval_res['status']
+        target_student['Reasons'] = eval_res['reasons']
+        target_student['Recommendation'] = eval_res['recommendation']
+
+        wa_srv = get_current_whatsapp_service()
+        ok, msg, text, wa_url = wa_srv.send_whatsapp_alert(target_student)
+        if ok:
+            staff_db.log_alert(
+                str(s_id), target_student.get('Email', ''), msg,
+                alert_type='Parent WhatsApp Alert', risk_status=eval_res['status'],
+                parent_phone=target_student.get('Parent Phone', ''), channel='WhatsApp'
+            )
+            staff_actor = request.headers.get('X-Staff-Email', 'staff')
+            staff_db.log_audit(staff_actor, 'PARENT_WHATSAPP_ALERT', 'ALERT', str(s_id), msg)
+
+        return jsonify({
+            'success': ok,
+            'message': msg,
+            'whatsapp_url': wa_url,
+            'text': text
+        }), 200 if ok else 400
+
+    @app.route('/api/v1/staff/send-bulk-parent-whatsapp', methods=['POST'])
+    def send_bulk_parent_whatsapp():
+        raw_students = fetch_students_from_student_service()
+        risk_srv = get_current_risk_service()
+        students_list, _ = risk_srv.evaluate_dataset(raw_students)
+
+        wa_srv = get_current_whatsapp_service()
+        succ, fail, skipped, summary, results = wa_srv.send_bulk_whatsapp_alerts(students_list)
+        for r in results:
+            if r.get('success'):
+                staff_db.log_alert(
+                    r['student_id'], '', r['message'],
+                    alert_type='Bulk Parent WhatsApp', risk_status='At Risk',
+                    parent_phone=r['parent_phone'], channel='WhatsApp'
+                )
+        return jsonify({
+            'success': True,
+            'message': summary,
+            'succeeded': succ,
+            'failed': fail,
+            'skipped': skipped,
+            'results': results
+        })
 
     @app.route('/api/v1/staff/auto-alert-scan', methods=['POST'])
     def auto_alert_scan():
@@ -899,6 +1011,11 @@ def create_app(config_class=Config):
                 staff_db.save_setting('alert_email_template', data.get('alert_email_template', ''))
             auto_val = '1' if str(data.get('auto_alert_at_risk', '0')).strip() in ('1', 'true', 'True', 'on') else '0'
             staff_db.save_setting('auto_alert_at_risk', auto_val)
+            wa_val = '1' if str(data.get('enable_parent_whatsapp_alerts', '0')).strip() in ('1', 'true', 'True', 'on') else '0'
+            staff_db.save_setting('enable_parent_whatsapp_alerts', wa_val)
+            for key in ('twilio_account_sid', 'twilio_auth_token', 'twilio_whatsapp_number', 'alert_webhook_url', 'whatsapp_alert_template'):
+                if key in data:
+                    staff_db.save_setting(key, data.get(key, ''))
             staff_db.log_audit('staff@college.edu', 'UPDATE_SETTINGS', 'CONFIG', 'SYSTEM', 'Updated system threshold, auto-alert, and API settings')
             return jsonify({'success': True, 'message': 'Settings saved successfully in staff_db.'})
 
@@ -914,6 +1031,12 @@ def create_app(config_class=Config):
             'smtp_password': s_db.get('smtp_password', app.config.get('SMTP_PASSWORD', '')),
             'sender_email': s_db.get('sender_email', app.config.get('SENDER_EMAIL', 'alerts@college.edu')),
             'auto_alert_at_risk': s_db.get('auto_alert_at_risk', '1'),
+            'enable_parent_whatsapp_alerts': s_db.get('enable_parent_whatsapp_alerts', s_db.get('enable_parent_sms_alerts', '1')),
+            'twilio_account_sid': s_db.get('twilio_account_sid', ''),
+            'twilio_auth_token': s_db.get('twilio_auth_token', ''),
+            'twilio_whatsapp_number': s_db.get('twilio_whatsapp_number', ''),
+            'alert_webhook_url': s_db.get('alert_webhook_url', ''),
+            'whatsapp_alert_template': s_db.get('whatsapp_alert_template') or s_db.get('sms_alert_template', ParentWhatsAppService.DEFAULT_TEMPLATE),
             'alert_email_subject': s_db.get('alert_email_subject', '[CRITICAL AT-RISK ALERT] Immediate Academic Intervention Required — {student_name} ({student_id})'),
             'alert_email_template': s_db.get('alert_email_template', ''),
         }

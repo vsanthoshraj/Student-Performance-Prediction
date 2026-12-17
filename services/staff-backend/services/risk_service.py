@@ -46,6 +46,17 @@ class RiskService:
         except (ValueError, TypeError):
             assignment = 0.0
 
+        def _safe_float(key1, key2):
+            try:
+                return float(student.get(key1, student.get(key2, 0.0)) or 0.0)
+            except (ValueError, TypeError):
+                return 0.0
+
+        iat1 = min(50.0, max(0.0, _safe_float('IAT 1', 'iat1')))
+        iat2 = min(50.0, max(0.0, _safe_float('IAT 2', 'iat2')))
+        mcq = min(20.0, max(0.0, _safe_float('MCQ', 'mcq')))
+        internal_marks = min(40.0, max(0.0, _safe_float('Internal Marks', 'internal_marks')))
+
         # Cap between 0 and 100
         attendance = min(100.0, max(0.0, attendance))
         marks = min(100.0, max(0.0, marks))
@@ -98,6 +109,18 @@ class RiskService:
             minor_count += 1
             recommendations.append("Encourage timely submission of weekly lab and module assignments.")
 
+        # Detailed Internal Assessment Breakdown (when recorded)
+        if internal_marks > 0 and internal_marks < 20.0:
+            reasons.append(f"Low internal assessment score ({internal_marks:.1f}/40, minimum target 20/40).")
+            minor_count += 1
+            recommendations.append("Conduct targeted IAT revision and extra MCQ practice sessions.")
+        if iat1 > 0 and iat1 < 25.0:
+            reasons.append(f"IAT 1 score below passing benchmark ({iat1:.1f}/50).")
+        if iat2 > 0 and iat2 < 25.0:
+            reasons.append(f"IAT 2 score below passing benchmark ({iat2:.1f}/50).")
+        if mcq > 0 and mcq < 10.0:
+            reasons.append(f"MCQ assessment score below 50% ({mcq:.1f}/20).")
+
         # Classification
         if critical_count >= 2 or risk_score >= 60.0:
             status = 'At Risk'
@@ -120,7 +143,11 @@ class RiskService:
             'metrics': {
                 'attendance': attendance,
                 'marks': marks,
-                'assignment': assignment
+                'assignment': assignment,
+                'iat1': iat1,
+                'iat2': iat2,
+                'mcq': mcq,
+                'internal_marks': internal_marks,
             }
         }
 
@@ -137,6 +164,10 @@ class RiskService:
             'avg_attendance': 0.0,
             'avg_marks': 0.0,
             'avg_assignment': 0.0,
+            'avg_internal': 0.0,
+            'avg_iat1': 0.0,
+            'avg_iat2': 0.0,
+            'avg_mcq': 0.0,
             'avg_risk_score': 0.0,
             'attendance_counts': [0, 0, 0, 0, 0], # <50, 50-59, 60-74, 75-89, >=90
             'marks_counts': [0, 0, 0, 0, 0]       # <40, 40-49, 50-69, 70-84, >=85
@@ -148,6 +179,10 @@ class RiskService:
         tot_att = 0.0
         tot_marks = 0.0
         tot_ass = 0.0
+        tot_int = 0.0
+        tot_iat1 = 0.0
+        tot_iat2 = 0.0
+        tot_mcq = 0.0
         tot_risk = 0.0
 
         for student in students_list:
@@ -175,6 +210,10 @@ class RiskService:
             tot_att += att
             tot_marks += marks
             tot_ass += ass
+            tot_int += res['metrics']['internal_marks']
+            tot_iat1 += res['metrics']['iat1']
+            tot_iat2 += res['metrics']['iat2']
+            tot_mcq += res['metrics']['mcq']
             tot_risk += res['risk_score']
 
             # Attendance distribution
@@ -205,6 +244,10 @@ class RiskService:
         stats['avg_attendance'] = round(tot_att / n, 1)
         stats['avg_marks'] = round(tot_marks / n, 1)
         stats['avg_assignment'] = round(tot_ass / n, 1)
+        stats['avg_internal'] = round(tot_int / n, 1)
+        stats['avg_iat1'] = round(tot_iat1 / n, 1)
+        stats['avg_iat2'] = round(tot_iat2 / n, 1)
+        stats['avg_mcq'] = round(tot_mcq / n, 1)
         stats['avg_risk_score'] = round(tot_risk / n, 1)
 
         return evaluated_students, stats

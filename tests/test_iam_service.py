@@ -98,50 +98,22 @@ class TestIAMService:
         assert 'token' in data
         assert data['service_name'] == 'staff_backend'
 
-    def test_student_login_with_roll_no_and_dob_formats(self, iam_client):
-        """Test student can log in using Roll Number as username and DOB in various formats."""
-        # 1. Plain digits DDMMYYYY
+    def test_student_login_with_same_username_and_password(self, iam_client):
+        """Test student can log in using the same Roll Number as username and password."""
         res1 = iam_client.post('/api/v1/auth/login', json={
             'username': '951323243001',
-            'password': '15052005',
+            'password': '951323243001',
             'role': 'student'
         })
         assert res1.status_code == 200
         assert res1.get_json()['success'] is True
         assert res1.get_json()['user']['student_id'] == '951323243001'
 
-        # 2. DD-MM-YYYY format
-        res2 = iam_client.post('/api/v1/auth/login', json={
-            'username': '951323243001',
-            'password': '15-05-2005',
-            'role': 'student'
-        })
-        assert res2.status_code == 200
-        assert res2.get_json()['success'] is True
-
-        # 3. DD/MM/YYYY format
-        res3 = iam_client.post('/api/v1/auth/login', json={
-            'username': '951323243001',
-            'password': '15/05/2005',
-            'role': 'student'
-        })
-        assert res3.status_code == 200
-        assert res3.get_json()['success'] is True
-
-        # 4. YYYY-MM-DD format (HTML date input value)
-        res4 = iam_client.post('/api/v1/auth/login', json={
-            'username': '951323243001',
-            'password': '2005-05-15',
-            'role': 'student'
-        })
-        assert res4.status_code == 200
-        assert res4.get_json()['success'] is True
-
-    def test_student_login_with_roll_no_and_dob_keys(self, iam_client):
-        """Test login endpoint using explicit roll_no and dob payload keys."""
+    def test_student_login_with_roll_no_key(self, iam_client):
+        """Test login endpoint using explicit roll_no as both username and password."""
         res = iam_client.post('/api/v1/auth/login', json={
             'roll_no': '951323243002',
-            'dob': '22-08-2005',
+            'password': '951323243002',
             'role': 'student'
         })
         assert res.status_code == 200
@@ -149,18 +121,18 @@ class TestIAMService:
         assert data['success'] is True
         assert data['user']['student_id'] == '951323243002'
 
-    def test_student_login_wrong_dob_fails(self, iam_client):
-        """Test student login with wrong date of birth fails."""
+    def test_student_login_wrong_password_fails(self, iam_client):
+        """Test student login with wrong password fails."""
         res = iam_client.post('/api/v1/auth/login', json={
             'username': '951323243001',
-            'password': '01-01-2000',
+            'password': 'wrongpassword',
             'role': 'student'
         })
         assert res.status_code == 401
         assert res.get_json()['success'] is False
 
-    def test_register_and_login_with_dob(self, iam_client):
-        """Test registering a new student with DOB and authenticating with it."""
+    def test_register_and_login_with_same_username_password(self, iam_client):
+        """Test registering a new student defaults password to student_id."""
         reg_res = iam_client.post('/api/v1/auth/register-student', json={
             'student_id': '951323243998',
             'name': 'Sanjay Kumar',
@@ -171,7 +143,7 @@ class TestIAMService:
 
         login_res = iam_client.post('/api/v1/auth/login', json={
             'username': '951323243998',
-            'password': '25/11/2004',
+            'password': '951323243998',
             'role': 'student'
         })
         assert login_res.status_code == 200

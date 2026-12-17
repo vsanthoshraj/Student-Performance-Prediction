@@ -98,6 +98,8 @@ class StaffDatabase:
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 student_id TEXT NOT NULL,
                 email TEXT NOT NULL,
+                parent_phone TEXT DEFAULT '',
+                channel TEXT DEFAULT 'Email',
                 alert_type TEXT DEFAULT 'Academic Risk Warning',
                 risk_status TEXT DEFAULT 'At Risk',
                 message TEXT NOT NULL,
@@ -137,6 +139,14 @@ class StaffDatabase:
             ('smtp_password', '', 'SMTP Password'),
             ('sender_email', 'alerts@college.edu', 'Sender Email'),
             ('auto_alert_at_risk', '1', 'Automatically send email alert when student is At Risk'),
+            ('enable_parent_sms_alerts', '1', 'Dispatch parent SMS/WhatsApp alerts alongside email warnings'),
+            ('cc_parent_email', '1', 'Copy parent email on academic risk advisory emails'),
+            ('twilio_account_sid', '', 'Twilio Account SID for Parent SMS & WhatsApp alerts'),
+            ('twilio_auth_token', '', 'Twilio Auth Token for Parent SMS & WhatsApp alerts'),
+            ('twilio_from_number', '', 'Twilio SMS Sender Phone Number'),
+            ('twilio_whatsapp_number', '', 'Twilio WhatsApp Sender Number'),
+            ('alert_webhook_url', '', 'Optional Webhook URL for SMS/WhatsApp gateway'),
+            ('sms_alert_template', 'EduSense Alert: {student_name} ({student_id}) is {status}. Att: {attendance}%, Internal: {internal_marks}/40 (IAT1: {iat1}/50, IAT2: {iat2}/50, MCQ: {mcq}/20). Please contact {department} Faculty Advisor.', 'Default SMS/WhatsApp message template for parents'),
             ('alert_email_subject', '[CRITICAL AT-RISK ALERT] Immediate Academic Intervention Required — {student_name} ({student_id})', 'Default Subject Template for At-Risk Alerts'),
             ('alert_email_template', 'Dear {student_name},\n\nThis is an automated academic advisory notice from EduSense Academic Intelligence System.\n\nACADEMIC STATUS EVALUATION:\n------------------------------------------\nStudent ID   : {student_id}\nStudent Name : {student_name}\nDepartment   : {department}\nAttendance   : {attendance}%\nMarks Avg    : {marks}/100\nRisk Standing: {status}\n\nIDENTIFIED CONCERNS & DEFICITS:\n{reasons}\n\nMANDATORY ACTION REQUIRED:\n  • {recommendation}\n  • Schedule an advising review with your Department Faculty Advisor within 48 hours.\n  • Attend remedial problem-solving sessions and submit all outstanding assignments.\n\nEduSense Academic Monitoring Cell\nDepartment of {department}', 'Default Email Body Template for At-Risk Alerts')
         ]
@@ -168,7 +178,43 @@ class StaffDatabase:
 
         conn.commit()
 
+    def _ensure_columns(self):
+        alert_cols = [
+            ('parent_phone', "TEXT DEFAULT ''", "VARCHAR(30) DEFAULT ''"),
+            ('channel', "TEXT DEFAULT 'Email'", "VARCHAR(30) DEFAULT 'Email'"),
+            ('alert_type', "TEXT DEFAULT 'Academic Risk Warning'", "VARCHAR(50) DEFAULT 'Academic Risk Warning'"),
+            ('risk_status', "TEXT DEFAULT 'At Risk'", "VARCHAR(20) DEFAULT 'At Risk'"),
+            ('sent_status', "TEXT DEFAULT 'Sent'", "VARCHAR(20) DEFAULT 'Sent'"),
+        ]
+        try:
+            conn = self.get_connection()
+            if self.engine == 'sqlite':
+                cur = conn.cursor()
+                cur.execute("PRAGMA table_info(alert_logs)")
+                existing = {c[1] for c in cur.fetchall()}
+                for col_name, sqlite_def, _ in alert_cols:
+                    if existing and col_name not in existing:
+                        cur.execute(f"ALTER TABLE alert_logs ADD COLUMN {col_name} {sqlite_def}")
+                conn.commit()
+            else:
+                with conn.cursor() as cursor:
+                    for col_name, _, mysql_def in alert_cols:
+                        cursor.execute(
+                            """
+                            SELECT count(*) as cnt FROM information_schema.COLUMNS
+                            WHERE TABLE_SCHEMA = %s AND TABLE_NAME = 'alert_logs' AND COLUMN_NAME = %s
+                            """,
+                            (Config.MYSQL_DATABASE, col_name),
+                        )
+                        res = cursor.fetchone()
+                        if res and (res.get('cnt') == 0 or res.get('count(*)') == 0):
+                            cursor.execute(f"ALTER TABLE alert_logs ADD COLUMN `{col_name}` {mysql_def}")
+                conn.close()
+        except Exception as e:
+            logger.debug(f"Ensure alert_logs columns note: {e}")
+
     def init_db(self, retries=15, delay=2):
+        self._ensure_columns()
         for i in range(retries):
             try:
                 if (self.configured_engine == 'mysql' or self.engine == 'mysql') and HAS_PYMYSQL:
@@ -330,15 +376,16 @@ class StaffDatabase:
         return self._execute(sql, fetch_all=True) or []
 
     # --- Alerts & Audit Logs ---
-    def log_alert(self, student_id: str, email: str, message: str, alert_type: str = 'Academic Risk Warning', risk_status: str = 'At Risk'):
+    def log_alert(self, student_id: str, email: str, message: str, alert_type: str = 'Academic Risk Warning',
+                  risk_status: str = 'At Risk', parent_phone: str = '', channel: str = 'Email', sent_status: str = 'Sent'):
         sql = """
-            INSERT INTO alert_logs (student_id, email, alert_type, risk_status, message, sent_status)
-            VALUES (%s, %s, %s, %s, %s, 'Sent')
+            INSERT INTO alert_logs (student_id, email, parent_phone, channel, alert_type, risk_status, message, sent_status)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
         """
-        return self._execute(sql, (student_id, email, alert_type, risk_status, message))
+        return self._execute(sql, (student_id, email or '', parent_phone or '', channel or 'Email', alert_type, risk_status, message, sent_status))
 
     def get_alert_logs(self, limit: int = 50) -> List[Dict[str, Any]]:
-        sql = "SELECT id, student_id, email, alert_type, risk_status, message, sent_status, sent_at FROM alert_logs ORDER BY sent_at DESC LIMIT %s"
+        sql = "SELECT id, student_id, email, parent_phone, channel, alert_type, risk_status, message, sent_status, sent_at FROM alert_logs ORDER BY sent_at DESC LIMIT %s"
         return self._execute(sql, (int(limit),), fetch_all=True) or []
 
     def log_audit(self, staff_email: str, action: str, entity_type: str, entity_id: Optional[str] = None, details: Optional[str] = None):
